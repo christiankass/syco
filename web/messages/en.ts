@@ -1,8 +1,7 @@
 import type { MessageKey } from "./fr";
 
 export const en: Record<MessageKey, string> = {
-  "app.tagline": "COUSP reports and communication",
-  "app.tagline.full": "Reports and communication for COUSP and its partners",
+  "app.tagline": "Operational Coordination System",
   "app.nav": "Main navigation",
   "app.menu": "Menu",
   "app.skip": "Skip to content",

@@ -10,7 +10,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
       <div className="flex w-full max-w-[400px] flex-col gap-5">
         <div className="text-center">
           <p className="text-[28px] leading-snug font-bold text-ink">SYCO</p>
-          <p className="text-[15px] leading-normal text-muted">{t("app.tagline.full")}</p>
+          <p className="text-[15px] leading-normal text-muted">{t("app.tagline")}</p>
         </div>
         {children}
       </div>

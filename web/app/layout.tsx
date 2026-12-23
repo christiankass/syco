@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "SYCO",
-  description: "Rapports et communication du COUSP et de ses partenaires",
+  description: "Système de Coordination Opérationnelle",
   robots: { index: false, follow: false },
 };
 
