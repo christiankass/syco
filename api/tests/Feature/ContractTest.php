@@ -21,6 +21,8 @@ class ContractTest extends TestCase
             $implemented[] = $operation['tags'][0];
             $permission = array_values(array_filter($route->gatherMiddleware(), fn ($m) => is_string($m) && str_starts_with($m, 'permission:')));
             $this->assertSame(isset($operation['x-permission']) ? ['permission:'.$operation['x-permission']] : [], $permission, "$method $path");
+            $sync = array_values(array_filter($route->gatherMiddleware(), fn ($m) => is_string($m) && str_starts_with($m, 'sync:')));
+            $this->assertSame(isset($operation['x-sync-operation']) ? ['sync:'.$operation['x-sync-operation']] : [], $sync, "$method $path");
             $this->assertSame(($operation['security'] ?? null) !== [], in_array('auth:sanctum', $route->gatherMiddleware(), true), "$method $path");
         }
         // Le module Connexion est complet

@@ -3,10 +3,15 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PartnershipController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportSettingsController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\StructureController;
+use App\Http\Controllers\SyncController;
 use Illuminate\Support\Facades\Route;
 
 // Contrat : docs/api/openapi.yaml. Le test ContractTest compare ces routes et leurs permissions à ce fichier.
@@ -75,6 +80,33 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'context'])->group(function (
             Route::post('/users/{id}/assignments', 'assign')->middleware('permission:structures.manage');
             Route::get('/roles', 'roles')->middleware('permission:roles.assign');
         });
+
+        Route::controller(ReportController::class)->group(function () {
+            Route::get('/reports', 'index');
+            Route::get('/reports/{id}', 'show');
+            Route::put('/reports/{id}', 'save')->middleware(['permission:reports.write', 'sync:report.save']);
+            Route::delete('/reports/{id}', 'destroy')->middleware(['permission:reports.write', 'sync:report.delete_draft']);
+            Route::post('/reports/{id}/submit', 'submit')->middleware(['permission:reports.write', 'sync:report.submit']);
+            Route::get('/reports/{id}/history', 'history');
+        });
+
+        Route::controller(ReviewController::class)->group(function () {
+            Route::get('/reports/{id}/reviews', 'index');
+            Route::post('/reports/{id}/reviews', 'store')->middleware('permission:reports.validate');
+            Route::post('/reports/{id}/reopen', 'reopen')->middleware('permission:reports.reopen');
+        });
+
+        Route::controller(ReportSettingsController::class)->group(function () {
+            Route::get('/report-templates', 'template');
+            Route::post('/report-templates', 'publishTemplate')->middleware('permission:templates.manage');
+            Route::get('/review-workflows', 'workflows')->middleware('permission:workflows.manage');
+            Route::post('/review-workflows', 'storeWorkflow')->middleware('permission:workflows.manage');
+            Route::put('/review-workflows/{id}', 'updateWorkflow')->middleware('permission:workflows.manage');
+        });
+
+        Route::get('/sync/bootstrap', [SyncController::class, 'bootstrap']);
+        Route::get('/sync/changes', [SyncController::class, 'changes']);
+        Route::get('/dashboard/missing-reports', [DashboardController::class, 'missingReports'])->middleware('permission:dashboard.view');
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.view');
     });

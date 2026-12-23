@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\Department;
 use App\Models\Organization;
 use App\Models\User;
 use Closure;
@@ -26,6 +27,9 @@ class AccessContext
 
     /** @var array<string, bool> code de permission => porte sur toute l'organisation */
     private array $permissions = [];
+
+    /** @var array<string, array{departments: list<string>, teams: list<string>}> portées limitées, sous-services compris */
+    private array $scopes = [];
 
     /** @var list<string> */
     private array $roles = [];
@@ -90,6 +94,32 @@ class AccessContext
             : isset($this->permissions[$permission]);
     }
 
+    /**
+     * Portée d'une permission : null pour toute l'organisation, sinon les services et équipes autorisés.
+     *
+     * @return array{departments: list<string>, teams: list<string>}|null
+     */
+    public function scope(string $permission): ?array
+    {
+        return $this->user->is_super_admin || ($this->permissions[$permission] ?? false)
+            ? null
+            : $this->scopes[$permission] ?? ['departments' => [], 'teams' => []];
+    }
+
+    public function covers(string $permission, string $departmentId, ?string $teamId): bool
+    {
+        $scope = $this->scope($permission);
+
+        return $scope === null || in_array($departmentId, $scope['departments'], true) || in_array($teamId, $scope['teams'], true);
+    }
+
+    /** Ouvre la lecture des rapports partagés par les partenaires, jusqu'à la fin de la requête. */
+    public function openPartnerReports(): void
+    {
+        $this->authorize('reports.view_partners');
+        DB::select("SELECT set_config('app.cross_read', 'on', true)");
+    }
+
     public function authorize(string $permission): void
     {
         $this->can($permission) || throw ApiException::forbidden();
@@ -117,15 +147,26 @@ class AccessContext
 
     private function loadPermissions(): void
     {
-        $this->permissions = $this->roles = [];
+        $this->permissions = $this->scopes = $this->roles = [];
         $rows = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
             ->join('role_permissions as rp', 'rp.role_id', '=', 'r.id')
             ->where('ur.organization_id', $this->organization->id)->where('ur.user_id', $this->user->id)
             ->get(['r.code', 'rp.permission_code', 'ur.department_id', 'ur.team_id']);
+        $trees = [];
         foreach ($rows as $row) {
             $everywhere = $row->department_id === null && $row->team_id === null;
             $this->permissions[$row->permission_code] = $everywhere || ($this->permissions[$row->permission_code] ?? false);
             $this->roles[] = $row->code;
+            if (! $everywhere) {
+                $scope = &$this->scopes[$row->permission_code];
+                $scope ??= ['departments' => [], 'teams' => []];
+                if ($row->team_id !== null) {
+                    $scope['teams'][] = $row->team_id;
+                } else {
+                    $scope['departments'] = [...$scope['departments'], ...$trees[$row->department_id] ??= Department::withDescendants($row->department_id)];
+                }
+                unset($scope);
+            }
         }
     }
 }

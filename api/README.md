@@ -2,7 +2,7 @@
 
 Serveur Laravel 13. Il suit le contrat [docs/api/openapi.yaml](../docs/api/openapi.yaml) et utilise le schéma [database/](../database/01_schema.sql).
 
-Déjà en place : connexion mobile et web, second facteur, appareils, organisations, accords, services, équipes, comptes, rôles et journal d'audit.
+Déjà en place : connexion mobile et web, second facteur, appareils, organisations, accords, services, équipes, comptes, rôles, journal d'audit, rapports journaliers, validation, modèle de rapport, circuits et synchronisation des rapports. Restent : fichiers, messagerie, notifications, tableaux de bord et exports.
 
 ## Installer
 
@@ -39,6 +39,8 @@ Les tests se connectent avec `syco_app`, comme le serveur web. Chaque réponse e
 - Une requête ouvre une transaction et y pose l'utilisateur et l'organisation (`OpenAccessContext`). Une réponse d'erreur annule tout.
 - `users` et `organizations` ne sont pas isolées par la base. Lire un autre compte passe par `organization_members`, avec un filtre sur l'organisation.
 - Une permission sensible (`AccessContext::SENSITIVE`) ne vaut que si le rôle porte sur toute l'organisation. Pour les autres, le code doit contrôler l'équipe ou le service.
+- Une lecture de rapport passe par `ReportAccess::readable()` ou `find()`, qui contrôlent la portée des rôles. Ne jamais lire `daily_reports` autrement pour une autre personne que l'auteur.
+- Une écriture envoyée par le téléphone porte le middleware `sync:` : sa première réponse est gardée 30 jours et renvoyée telle quelle.
 - Toute action d'administration est inscrite au journal avec `Audit`.
 - Les erreurs SQL sont journalisées sans leurs valeurs, qui peuvent contenir des données personnelles.
 - Le serveur web ne reçoit jamais les accès `DB_OWNER_*`.

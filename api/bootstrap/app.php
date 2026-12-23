@@ -3,6 +3,7 @@
 use App\Exceptions\ApiException;
 use App\Exceptions\ProblemRenderer;
 use App\Http\Middleware\OpenAccessContext;
+use App\Http\Middleware\ReplaySyncOperation;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\SetGuestLocale;
@@ -22,7 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
         $middleware->api(prepend: SetGuestLocale::class);
-        $middleware->alias(['context' => OpenAccessContext::class, 'permission' => RequirePermission::class, 'two-factor' => RequireTwoFactor::class]);
+        $middleware->alias(['context' => OpenAccessContext::class, 'permission' => RequirePermission::class, 'two-factor' => RequireTwoFactor::class,
+            'sync' => ReplaySyncOperation::class]);
         $middleware->redirectGuestsTo(fn () => null);
         $middleware->trustProxies(at: array_filter(explode(',', (string) env('TRUSTED_PROXIES', ''))));
     })

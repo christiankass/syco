@@ -49,6 +49,17 @@ Choix faits pendant le développement :
 - On ne peut pas attribuer un rôle dont les droits d'administration dépassent les siens, ni modifier son propre compte. Les droits de terrain (rédiger, valider) ne comptent pas : un administrateur crée des agents sans pouvoir lui-même rédiger.
 - Le COUSP peut créer un compte chez un partenaire, par exemple son premier administrateur. Il ne modifie pas les comptes suivants.
 
+## Rapports et validation
+
+Choix faits pendant le développement, à confirmer avec le COUSP :
+
+- Sans circuit configuré, une seule étape : le chef d'équipe, sinon le responsable du service (ou de la direction), sinon tout responsable de service. Avec un circuit, le plus précis l'emporte : équipe, service, organisation.
+- Une étape sans personne pour la traiter est passée. La même personne ne valide pas deux fois.
+- Quand le valideur désigné se déclare indisponible ou est suspendu, toute personne qui peut valider dans cette équipe ou ce service le remplace.
+- Un agent sans affectation ne peut pas créer de rapport. Le service et l'équipe sont ceux de la date du rapport, et ne changent plus après la première soumission.
+- Le titre de la mission est obligatoire à la soumission, comme les rubriques marquées obligatoires.
+- Publier un nouveau modèle ne change que les rapports de l'organisation. Les partenaires gardent le modèle commun.
+
 ## Règles laissées à l'application
 
 La base ne vérifie pas la portée des rôles (équipe, service), les rubriques obligatoires, ni les droits d'administration d'un groupe. Le serveur Laravel doit les contrôler et les tester.
