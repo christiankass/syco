@@ -9,6 +9,14 @@
 - Application séparée de COUSP Task Manager (23 décembre 2026).
 - À la fin d'un accord, le COUSP garde l'accès aux rapports déjà partagés (23 décembre 2026).
 
+Confirmées le 23 décembre 2026 :
+
+- Le COUSP voit les rapports partenaires dès leur soumission. Réglable par partenaire (`partnerships.shared_from_status`).
+- Un rapport rejeté peut être rouvert avec un motif. Sinon l'agent n'aurait plus de rapport possible ce jour-là.
+- Un agent membre de deux organisations fait un seul rapport par jour au total.
+- Les fichiers sont stockés avec Garage, par l'interface S3. MinIO, prévu au cahier des charges, n'est plus maintenu (dépôt archivé le 25 avril 2026).
+- Les partenaires ne voient pas les synthèses globales. L'option de la maquette est retirée.
+
 ## Choix techniques
 
 | Choix | Raison |
@@ -31,13 +39,15 @@
 - Un rapport gardé reste lisible s'il est corrigé ensuite, et le COUSP voit la version corrigée.
 - Pour couper aussi l'accès aux anciens rapports, retirer le partage de l'accord (`share_reports`).
 
-## À confirmer
+## Comptes et droits
 
-1. **Partage des rapports partenaires** : dès la soumission (réglage actuel) ou après validation interne. Réglable par partenaire (`partnerships.shared_from_status`).
-2. **Rapport rejeté** : il peut être rouvert avec un motif. Sinon l'agent n'aurait plus de rapport possible ce jour-là.
-3. **Agent dans deux organisations** : un seul rapport par jour au total.
-4. **Stockage des fichiers** : MinIO, prévu au cahier des charges, n'est plus maintenu (dépôt archivé le 25 avril 2026). Le code vise l'interface S3 ; le [plan de déploiement](../deploiement/README.md) propose Garage.
-5. **Synthèses pour les partenaires** : la maquette prévoit une option pour montrer les chiffres globaux aux partenaires. Elle n'existe ni dans le schéma ni dans l'API ; à ajouter si elle est retenue.
+Choix faits pendant le développement :
+
+- Un compte est unique par adresse e-mail. Il peut appartenir à plusieurs organisations, et chacune ne gère que son rattachement : fonction, matricule, rôles, suspension.
+- Seul le COUSP peut rattacher un compte existant à une autre organisation, ou modifier l'identité d'une personne présente dans plusieurs.
+- Les administrateurs et les coordonnateurs doivent activer le second facteur avant d'accéder aux données.
+- On ne peut pas attribuer un rôle dont les droits d'administration dépassent les siens, ni modifier son propre compte. Les droits de terrain (rédiger, valider) ne comptent pas : un administrateur crée des agents sans pouvoir lui-même rédiger.
+- Le COUSP peut créer un compte chez un partenaire, par exemple son premier administrateur. Il ne modifie pas les comptes suivants.
 
 ## Règles laissées à l'application
 

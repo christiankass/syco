@@ -2,4 +2,15 @@
 
 Système de Coordination Opérationnelle : plateforme web et mobile de reporting journalier et de messagerie du COUSP (Centre des opérations d'urgences de santé publique) et de ses partenaires.
 
-État : phase de conception. L'application n'est pas encore développée.
+| Dossier | Contenu |
+|---|---|
+| [`docs/`](docs/conception/README.md) | Conception, API et plan de déploiement |
+| [`database/`](database/01_schema.sql) | Schéma PostgreSQL 18 et ses tests |
+| [`api/`](api/README.md) | Serveur Laravel |
+
+| Étape | État |
+|---|---|
+| Conception | Terminée le 23 décembre 2026 |
+| Connexion, organisations et comptes : serveur | Développé |
+| Connexion, organisations et comptes : écrans web et mobiles | À faire |
+| Rapports, messagerie, validation, tableaux de bord | À faire |

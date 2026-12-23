@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'array' => 'Ce champ doit être une liste.',
+    'after_or_equal' => 'Cette date doit être égale ou postérieure à :date.',
+    'boolean' => 'Ce champ doit être vrai ou faux.',
+    'date_format' => 'Le format attendu est :format.',
+    'digits' => 'Ce code comporte :digits chiffres.',
+    'email' => 'Cette adresse e-mail n\'est pas valide.',
+    'exists' => 'Cette valeur est introuvable.',
+    'in' => 'Cette valeur n\'est pas acceptée.',
+    'integer' => 'Ce champ doit être un nombre entier.',
+    'max' => [
+        'array' => 'Au plus :max éléments.',
+        'numeric' => 'La valeur maximale est :max.',
+        'string' => 'Au plus :max caractères.',
+    ],
+    'min' => [
+        'array' => 'Au moins :min élément(s).',
+        'numeric' => 'La valeur minimale est :min.',
+        'string' => 'Au moins :min caractères.',
+    ],
+    'distinct' => 'Cette valeur est répétée.',
+    'present' => 'Ce champ est obligatoire.',
+    'present_with' => 'Ce champ est obligatoire.',
+    'prohibits' => 'Choisissez un service ou une équipe, pas les deux.',
+    'regex' => 'Le format est incorrect.',
+    'required' => 'Ce champ est obligatoire.',
+    'required_with' => 'Ce champ est obligatoire.',
+    'string' => 'Ce champ doit être un texte.',
+    'timezone' => 'Ce fuseau horaire est inconnu.',
+    'uuid' => 'Cet identifiant n\'est pas valide.',
+
+    'custom_messages' => [
+        'wrong_password' => 'Le mot de passe actuel est incorrect.',
+        'reset_token' => 'Ce lien est expiré ou a déjà servi. Demandez-en un nouveau.',
+        'wrong_code' => 'Ce code est incorrect ou a expiré.',
+        'parent_cycle' => 'Une structure ne peut pas dépendre d\'elle-même.',
+        'direction_parent' => 'Une direction ne peut pas dépendre d\'un service.',
+        'partner_fixed' => 'Le partenaire d\'un accord ne change pas.',
+        'role_kind' => 'Ce rôle n\'existe pas dans ce type d\'organisation.',
+        'role_scope' => 'Ce rôle porte toujours sur toute l\'organisation.',
+        'assignment_order' => 'Une affectation plus récente a déjà commencé.',
+        'cursor' => 'Cette page n\'existe plus. Reprenez au début.',
+    ],
+];
