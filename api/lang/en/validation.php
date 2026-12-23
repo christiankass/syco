@@ -215,6 +215,8 @@ return [
         'role_kind' => 'This role does not exist in this kind of organization.',
         'role_scope' => 'This role always covers the whole organization.',
         'assignment_order' => 'A more recent assignment has already started.',
+        'media_type' => 'This type of file is not accepted.',
+        'media_size' => 'This file exceeds the :max MB limit.',
         'cursor' => 'This page no longer exists. Start again.',
     ],
 ];

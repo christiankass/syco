@@ -47,6 +47,8 @@ return [
         'role_kind' => 'Ce rôle n\'existe pas dans ce type d\'organisation.',
         'role_scope' => 'Ce rôle porte toujours sur toute l\'organisation.',
         'assignment_order' => 'Une affectation plus récente a déjà commencé.',
+        'media_type' => 'Ce type de fichier n\'est pas accepté.',
+        'media_size' => 'Ce fichier dépasse la limite de :max Mo.',
         'cursor' => 'Cette page n\'existe plus. Reprenez au début.',
     ],
 ];

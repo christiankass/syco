@@ -30,6 +30,10 @@ return [
     'REPORT_AUTHOR_ONLY' => 'Seul l\'auteur peut modifier ce rapport',
     'REPORT_SELF_REVIEW' => 'Vous ne pouvez pas traiter votre propre rapport',
     'REVIEW_FINAL' => 'Une décision a déjà été prise',
+    'MEDIA_OFFSET_MISMATCH' => 'Reprenez l\'envoi à la position indiquée',
+    'MEDIA_NOT_READY' => 'Ce fichier n\'est pas encore vérifié',
+    'MEDIA_INCOMPLETE' => 'Ce fichier n\'est pas arrivé en entier',
+    'MEDIA_REJECTED' => 'Ce fichier a été refusé',
     'IDEMPOTENCY_KEY_REUSED' => 'Cet envoi a déjà servi pour un autre contenu',
     'SYNC_CURSOR_EXPIRED' => 'Rechargez les données depuis le serveur',
     'detail' => [

@@ -127,6 +127,16 @@ class Presenter
         return trim("$u->first_name $u->last_name");
     }
 
+    /** @return array<string, mixed> */
+    public static function media(string $id, \stdClass $f): array
+    {
+        return [
+            'id' => $id, 'kind' => $f->kind, 'original_name' => $f->original_name, 'mime_type' => $f->mime_type, 'byte_size' => $f->byte_size,
+            'sha256' => $f->sha256, 'duration_ms' => $f->duration_ms, 'captured_at' => self::time($f->captured_at),
+            'received_bytes' => $f->received_bytes, 'upload_status' => $f->upload_status, 'has_thumbnail' => $f->thumbnail_path !== null,
+        ];
+    }
+
     public static function time(?string $value): ?string
     {
         return $value === null ? null : Carbon::parse($value)->utc()->toIso8601ZuluString();

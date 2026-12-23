@@ -588,6 +588,20 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/MediaConflict' }
 
+  /files/{token}:
+    get:
+      tags: [Fichiers]
+      operationId: readFile
+      summary: Lire le contenu d'un fichier
+      description: Adresse donnée par `GET /media/{media_id}/content`. Elle suffit pour lire le fichier, pendant 5 minutes. `Range` est accepté, pour écouter un audio sans tout charger.
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Fichier entier, content: { '*/*': { schema: { type: string, format: binary } } } }
+        '206': { description: Partie demandée, content: { '*/*': { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ───────────── Synchronisation ─────────────
   /sync/bootstrap:
     get:

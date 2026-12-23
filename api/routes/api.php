@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PartnershipController;
 use App\Http\Controllers\ReportController;
@@ -24,6 +25,9 @@ Route::controller(AuthController::class)->middleware('throttle:sign-in')->group(
     Route::post('/auth/password/forgot', 'forgotPassword')->middleware('throttle:password-link');
     Route::post('/auth/password/reset', 'resetPassword')->middleware('throttle:password-link');
 });
+
+// L'adresse chiffrée vaut autorisation : elle est donnée par /media/{id}/content, pour 5 minutes
+Route::get('/files/{token}', [MediaController::class, 'file'])->middleware('throttle:files');
 
 Route::middleware('auth:sanctum')->controller(AuthController::class)->group(function () {
     Route::delete('/auth/token', 'revokeToken');
@@ -102,6 +106,14 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'context'])->group(function (
             Route::get('/review-workflows', 'workflows')->middleware('permission:workflows.manage');
             Route::post('/review-workflows', 'storeWorkflow')->middleware('permission:workflows.manage');
             Route::put('/review-workflows/{id}', 'updateWorkflow')->middleware('permission:workflows.manage');
+        });
+
+        Route::controller(MediaController::class)->group(function () {
+            Route::post('/media', 'store');
+            Route::get('/media/{id}', 'show');
+            Route::patch('/media/{id}', 'append');
+            Route::post('/media/{id}/complete', 'complete')->middleware('sync:media.complete');
+            Route::get('/media/{id}/content', 'content');
         });
 
         Route::get('/sync/bootstrap', [SyncController::class, 'bootstrap']);

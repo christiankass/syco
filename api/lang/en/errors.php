@@ -30,6 +30,10 @@ return [
     'REPORT_AUTHOR_ONLY' => 'Only the author can change this report',
     'REPORT_SELF_REVIEW' => 'You cannot review your own report',
     'REVIEW_FINAL' => 'A decision has already been made',
+    'MEDIA_OFFSET_MISMATCH' => 'Resume the upload at the given position',
+    'MEDIA_NOT_READY' => 'This file has not been checked yet',
+    'MEDIA_INCOMPLETE' => 'This file has not fully arrived',
+    'MEDIA_REJECTED' => 'This file was rejected',
     'IDEMPOTENCY_KEY_REUSED' => 'This request was already used for other content',
     'SYNC_CURSOR_EXPIRED' => 'Reload the data from the server',
     'detail' => [

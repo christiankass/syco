@@ -22,7 +22,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_pgsql, redis
+          extensions: pdo_pgsql, redis, gd, exif, zip
           coverage: none
       - run: composer install --no-interaction --prefer-dist
       - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../database/00_roles.sql -c 'CREATE DATABASE syco_test OWNER syco_owner'

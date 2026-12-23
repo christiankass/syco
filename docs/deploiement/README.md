@@ -36,7 +36,7 @@ flowchart LR
   Q -->|sans contenu sanitaire| F[FCM et APNs]
 ```
 
-Les adresses signées des fichiers passent aussi par Nginx, sur un sous-domaine réservé.
+Les fichiers passent par Laravel, à une adresse chiffrée valable 5 minutes. Garage n'est donc jamais exposé.
 
 | Environnement | Usage | Données |
 |---|---|---|
@@ -67,7 +67,7 @@ Avec un seul serveur de chaque type, une panne matérielle interrompt le service
 | `reverb` | WebSocket | Extension `ext-uv` et limite de fichiers ouverts relevée au-delà d'environ 1 000 connexions |
 | `worker` | Files, notifications, exports, images | Compte `syco_worker`, jamais exposé |
 | `scheduler` | Rappels, archivage, nettoyage | Une seule instance |
-| `clamav` | Analyse des fichiers reçus | Mise à jour quotidienne des signatures |
+| `clamav` | Analyse des fichiers reçus | Mise à jour quotidienne des signatures. `StreamMaxLength` au moins égal à la taille maximale d'un fichier |
 | `postgres`, `redis`, `garage` | Données | Volumes persistants, réseau privé |
 
 Les images sont construites par GitHub Actions, étiquetées par numéro de version et figées par empreinte. Les fichiers Docker viendront avec le code de l'application.
@@ -82,6 +82,8 @@ Ses limites : pas de versions d'objets ni de verrouillage contre la suppression.
 |---|---|
 | Service S3 géré par un hébergeur | Si le COUSP accepte cet hébergeur et son pays ; moins d'exploitation |
 | Ceph | Si une équipe dédiée et au moins trois serveurs sont disponibles |
+
+Les morceaux d'un envoi en cours sont dans un dossier (`MEDIA_INCOMING`) partagé entre `api`, `worker` et `scheduler`. Un fichier n'entre dans Garage qu'après contrôle de son empreinte, de son type réel et par l'antivirus. En production, `ANTIVIRUS` est obligatoire : sans réponse de ClamAV, les fichiers attendent.
 
 L'application n'utilise que l'interface S3 : changer de produit revient à copier les fichiers et à modifier la configuration.
 
