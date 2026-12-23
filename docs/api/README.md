@@ -35,19 +35,17 @@ Aucune donnée non envoyée n'est supprimée, sauf si l'appareil a été révoqu
 
 ## Temps réel
 
-Laravel Reverb diffuse les événements ; l'API reste la source des données. Après une coupure, le client relit `GET /conversations/{id}/messages?after_seq=…` et `GET /sync/changes`. Les canaux sont autorisés par `POST /broadcasting/auth`.
+Laravel Reverb envoie des signaux, jamais le texte d'un message : le client relit ensuite l'API, qui contrôle ses droits. Sans temps réel, ou après une coupure, il relit `GET /conversations/{id}/messages?after_seq=…` et `GET /sync/changes`.
 
-| Canal | Événement | Contenu |
+Chacun n'a qu'un canal, `presence-user.{user_id}.{organization_id}`, autorisé par `POST /broadcasting/auth` pour l'organisation active. Quitter un groupe suffit donc pour ne plus rien en recevoir. L'occupation de ces canaux donne aussi la présence en ligne.
+
+| Événement | Contenu | Le client relit |
 |---|---|---|
-| `private-user.{user_id}` | `notification.created` | Notification |
-| | `conversation.updated` | Identifiant, `last_message_seq`, nombre de non lus |
-| | `media.updated` | Identifiant et `upload_status` |
-| | `report.updated` | Identifiant, `status`, `version` |
-| `presence-conversation.{conversation_id}` | `message.created` | Message complet |
-| | `receipts.updated` | Personne, `last_delivered_seq`, `last_read_seq` |
-| | `client-typing` | Saisie en cours, jamais enregistrée |
+| `message.created` | `conversation_id`, `seq` | les messages après le dernier connu |
+| `conversation.updated` | `conversation_id` | la conversation ; 404 si la personne n'en fait plus partie |
+| `receipts.updated` | `conversation_id`, `user_id`, `last_delivered_seq`, `last_read_seq` | rien : les accusés sont complets. Pas diffusé aux groupes de plus de 30 personnes |
 
-Une personne retirée d'un groupe est déconnectée du canal par le serveur. La présence en ligne vit dans Redis.
+Un accès retiré (appareil, compte, mot de passe, second facteur) coupe les connexions ouvertes de la personne.
 
 ## Règles à tester dans le code
 

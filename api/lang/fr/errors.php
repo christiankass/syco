@@ -34,9 +34,13 @@ return [
     'MEDIA_NOT_READY' => 'Ce fichier n\'est pas encore vérifié',
     'MEDIA_INCOMPLETE' => 'Ce fichier n\'est pas arrivé en entier',
     'MEDIA_REJECTED' => 'Ce fichier a été refusé',
+    'PARTNERSHIP_REQUIRED' => 'Aucun accord de messagerie en cours entre ces organisations',
+    'DIRECT_TWO_MEMBERS' => 'Une conversation privée réunit deux personnes',
     'IDEMPOTENCY_KEY_REUSED' => 'Cet envoi a déjà servi pour un autre contenu',
     'SYNC_CURSOR_EXPIRED' => 'Rechargez les données depuis le serveur',
     'detail' => [
+        'recipient_unavailable' => 'Cette personne n\'a plus de compte actif.',
+        'other_organization' => 'Cette conversation existe déjà dans votre autre organisation.',
         'own_account' => 'Un autre administrateur doit modifier votre compte.',
         'higher_rights' => 'Ce compte ou ce rôle a plus de droits que vous.',
         'shared_identity' => 'Cette personne appartient aussi à une autre organisation. Seul le COUSP peut modifier son identité.',

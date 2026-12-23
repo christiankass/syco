@@ -72,6 +72,7 @@ class Accounts
         }
         if (($membership['is_active'] ?? true) === false) {
             $user->tokens()->where('organization_id', $this->context->organization->id)->delete();   // les sessions sont contrôlées à chaque appel
+            Realtime::disconnect($userId);
         }
         $this->audit->changes('user.updated', 'user', $userId, $before, $data);
     }
@@ -89,6 +90,7 @@ class Accounts
         $this->ensureIdentityEditable($user);
         $user->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
         $user->tokens()->delete();
+        Realtime::disconnect($userId);
         $this->audit->record('two_factor.reset', 'user', $userId);
     }
 

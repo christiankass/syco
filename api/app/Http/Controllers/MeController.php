@@ -7,6 +7,7 @@ use App\Models\AccessToken;
 use App\Models\User;
 use App\Services\Passwords;
 use App\Services\Presenter;
+use App\Services\Realtime;
 use App\Services\TwoFactor;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -88,6 +89,7 @@ class MeController extends Controller
     public function revokeDevice(string $deviceId): Response
     {
         $this->ownDevices()->where('id', $deviceId)->update(['revoked_at' => now(), 'push_token' => null]) || throw ApiException::notFound();
+        Realtime::disconnect($this->context->user->id);
 
         return response()->noContent();
     }

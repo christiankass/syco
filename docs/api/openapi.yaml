@@ -749,6 +749,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /conversations/{conversation_id}/members/{user_id}:
     parameters: [ { $ref: '#/components/parameters/ConversationId' }, { $ref: '#/components/parameters/UserId' } ]
     put:
@@ -765,6 +766,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
     delete:
       tags: [Messagerie]
       operationId: removeGroupMember
@@ -792,6 +794,7 @@ paths:
           content: { application/json: { schema: { type: object, required: [data, has_more], properties: { data: { type: array, items: { $ref: '#/components/schemas/Message' } }, has_more: { type: boolean } } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Messagerie]
       operationId: sendMessage
@@ -799,6 +802,7 @@ paths:
       description: |
         La réponse n'arrive qu'après l'enregistrement en base. Le même `id` renvoie toujours le même message.
         Les niveaux `urgent` et `critical` demandent la permission `messages.send_urgent`.
+        Les fichiers sont envoyés avant, par `/media` : un fichier pas encore vérifié donne 409 `MEDIA_NOT_READY`.
       x-sync-operation: message.send
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/DeviceHeader' } ]
       requestBody:
@@ -833,6 +837,7 @@ paths:
         '204': { description: Accusés enregistrés }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /conversations/{conversation_id}/mute:
     parameters: [ { $ref: '#/components/parameters/ConversationId' } ]
     put:
@@ -847,6 +852,24 @@ paths:
         '204': { description: Réglage enregistré }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /broadcasting/auth:
+    post:
+      tags: [Messagerie]
+      operationId: authorizeChannel
+      summary: S'abonner à son canal temps réel
+      description: Protocole Pusher. Le seul canal ouvert est `presence-user.{user_id}.{organization_id}`, pour l'organisation active.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [socket_id, channel_name], properties: { socket_id: { type: string, pattern: '^\d+\.\d+$' }, channel_name: { type: string } } }
+      responses:
+        '200': { description: Signature de l'abonnement, content: { application/json: { schema: { type: object, required: [auth, channel_data], properties: { auth: { type: string }, channel_data: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
 
   # ───────────── Notifications ─────────────
   /notifications:
@@ -1537,7 +1560,7 @@ components:
     Unauthenticated: { description: '`UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED` ou `DEVICE_REVOKED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     Forbidden: { description: '`FORBIDDEN`, `TWO_FACTOR_REQUIRED`, `REPORT_AUTHOR_ONLY` ou `REPORT_SELF_REVIEW`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     NotFound: { description: '`NOT_FOUND` : ressource absente ou hors de sa portée', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-    Conflict: { description: '`ALREADY_EXISTS`, `IN_USE`, `DIRECT_TWO_MEMBERS` ou `PARTNERSHIP_REQUIRED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Conflict: { description: '`ALREADY_EXISTS`, `IN_USE`, `DIRECT_TWO_MEMBERS`, `MEDIA_NOT_READY` ou `PARTNERSHIP_REQUIRED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     ReportConflict:
       description: '`REPORT_VERSION_CONFLICT`, `REPORT_DUPLICATE_DATE`, `REPORT_MEDIA_PENDING`, `REPORT_LOCKED`, `REPORT_IMMUTABLE`, `REPORT_TRANSITION` ou `REVIEW_FINAL`'
       content:
@@ -1767,6 +1790,9 @@ components:
         id: { $ref: '#/components/schemas/Id' }
         type: { $ref: '#/components/schemas/ConversationType' }
         name: { type: string, description: 'Nom du groupe, ou de l''autre personne' }
+        person: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ], description: 'L''autre personne d''une conversation privée' }
+        role: { $ref: '#/components/schemas/GroupRole' }
+        can_write: { type: boolean, description: 'Faux si l''accord de messagerie est terminé ou si l''autre compte est fermé' }
         is_cross_organization: { type: boolean }
         last_message_seq: { type: integer, format: int64 }
         last_message: { oneOf: [ { $ref: '#/components/schemas/Message' }, { type: 'null' } ] }
@@ -1804,6 +1830,11 @@ components:
         body: { type: string }
         priority: { $ref: '#/components/schemas/Priority' }
         reply_to_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        reply_to:
+          description: Aperçu du message cité
+          oneOf:
+            - { type: object, required: [seq, sender, body], properties: { seq: { type: integer, format: int64 }, sender: { $ref: '#/components/schemas/Ref' }, body: { type: string, description: 200 premiers caractères } } }
+            - { type: 'null' }
         media: { type: array, items: { $ref: '#/components/schemas/Media' } }
         created_at: { type: string, format: date-time }
 
