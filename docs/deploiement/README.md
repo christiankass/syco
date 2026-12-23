@@ -61,11 +61,11 @@ Avec un seul serveur de chaque type, une panne matérielle interrompt le service
 
 | Service | Rôle | Point d'attention |
 |---|---|---|
-| `nginx` | HTTPS, en-têtes de sécurité, limites de débit | Transmet `Upgrade` et `Connection` vers Reverb |
+| `nginx` | HTTPS, en-têtes de sécurité, limites de débit | Envoie `/app` à Reverb avec `Upgrade` et `Connection`. Ne transmet pas `/apps`, réservé à l'API |
 | `web` | Next.js | Aucun secret côté navigateur |
 | `api` | Laravel, PHP-FPM | Compte `syco_app` |
-| `reverb` | WebSocket | Extension `ext-uv` et limite de fichiers ouverts relevée au-delà d'environ 1 000 connexions |
-| `worker` | Files, notifications, exports, images | Compte `syco_worker`, jamais exposé |
+| `reverb` | WebSocket (`php artisan reverb:start`) | `REVERB_APP_SECRET` propre à chaque environnement. Extension `ext-uv` et limite de fichiers ouverts relevée au-delà d'environ 1 000 connexions |
+| `worker` | Files, signaux temps réel, notifications, exports, images | Compte `syco_worker`, jamais exposé |
 | `scheduler` | Rappels, archivage, nettoyage | Une seule instance |
 | `clamav` | Analyse des fichiers reçus | Mise à jour quotidienne des signatures. `StreamMaxLength` au moins égal à la taille maximale d'un fichier |
 | `postgres`, `redis`, `garage` | Données | Volumes persistants, réseau privé |

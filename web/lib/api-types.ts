@@ -1423,9 +1423,9 @@ export interface components {
             step_order: number;
             /** @enum {string} */
             status: "waiting" | "pending" | "approved" | "returned" | "rejected" | "skipped";
-            approver?: components["schemas"]["Person"] | null;
+            approver?: components["schemas"]["Ref"] | null;
             approver_role?: components["schemas"]["Ref"] | null;
-            decided_by?: components["schemas"]["Person"] | null;
+            decided_by?: components["schemas"]["Ref"] | null;
             /** Format: date-time */
             decided_at?: string | null;
             comments?: string | null;
@@ -2595,7 +2595,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            actor?: components["schemas"]["Person"] | null;
+                            actor?: components["schemas"]["Ref"] | null;
                             previous_status?: components["schemas"]["ReportStatus"] | null;
                             new_status: components["schemas"]["ReportStatus"];
                             comment?: string | null;

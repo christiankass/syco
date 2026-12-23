@@ -451,7 +451,7 @@ paths:
                       type: object
                       required: [new_status, created_at]
                       properties:
-                        actor: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ] }
+                        actor: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
                         previous_status: { oneOf: [ { $ref: '#/components/schemas/ReportStatus' }, { type: 'null' } ] }
                         new_status: { $ref: '#/components/schemas/ReportStatus' }
                         comment: { type: [string, 'null'] }
@@ -1753,9 +1753,9 @@ components:
         cycle: { type: integer, minimum: 1 }
         step_order: { type: integer, minimum: 1 }
         status: { type: string, enum: [waiting, pending, approved, returned, rejected, skipped] }
-        approver: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ] }
+        approver: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
         approver_role: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
-        decided_by: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ] }
+        decided_by: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
         decided_at: { type: [string, 'null'], format: date-time }
         comments: { type: [string, 'null'] }
 
