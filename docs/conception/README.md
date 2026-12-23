@@ -6,6 +6,9 @@
 | [decisions.md](decisions.md) | Choix techniques et points à confirmer |
 | [`database/01_schema.sql`](../../database/01_schema.sql) | Modèle de données PostgreSQL commenté (32 tables) |
 | [`database/02_reference_data.sql`](../../database/02_reference_data.sql) | Permissions, rôles et modèle de rapport du cahier des charges |
+| [Maquettes](https://claude.ai/artifact/P5UJG98wNWZei9K8AXnUwB) | 26 écrans mobiles et web, style validé le 23 décembre 2026 (accès sur invitation) |
+| [API](../api/README.md) | Spécification OpenAPI, synchronisation et temps réel |
+| [Plan de déploiement](../deploiement/README.md) | Serveurs, stockage, sauvegardes, sécurité et supervision |
 
 ## Installer et tester le schéma
 

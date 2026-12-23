@@ -1,0 +1,16 @@
+name: Spécification de l'API
+on:
+  pull_request:
+    paths: ['docs/api/**', 'database/**', 'redocly.yaml', '.github/workflows/api.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npx --yes @redocly/cli@2.98.0 lint docs/api/openapi.yaml
+      - run: pip install pytest pyyaml
+      - run: pytest docs/api

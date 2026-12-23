@@ -28,7 +28,9 @@
 1. **Partage des rapports partenaires** : dès la soumission (réglage actuel) ou après validation interne. Réglable par partenaire (`partnerships.shared_from_status`).
 2. **Rapport rejeté** : il peut être rouvert avec un motif. Sinon l'agent n'aurait plus de rapport possible ce jour-là.
 3. **Agent dans deux organisations** : un seul rapport par jour au total.
-4. **Stockage des fichiers** : MinIO, prévu au cahier des charges, n'est plus maintenu (dépôt archivé le 25 avril 2026). Le code vise l'interface S3 ; le produit se choisit au plan de déploiement.
+4. **Stockage des fichiers** : MinIO, prévu au cahier des charges, n'est plus maintenu (dépôt archivé le 25 avril 2026). Le code vise l'interface S3 ; le [plan de déploiement](../deploiement/README.md) propose Garage.
+5. **Fin d'un accord partenaire** : le COUSP perd l'accès aux rapports déjà partagés (réglage actuel du schéma), alors que la maquette « Organisations » indique qu'il les garde. Garder l'accès demande de modifier la règle `coordination_read`.
+6. **Synthèses pour les partenaires** : la maquette prévoit une option pour montrer les chiffres globaux aux partenaires. Elle n'existe ni dans le schéma ni dans l'API ; à ajouter si elle est retenue.
 
 ## Règles laissées à l'application
 

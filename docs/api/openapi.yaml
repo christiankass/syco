@@ -1,0 +1,1960 @@
+openapi: 3.1.1
+info:
+  title: API SYCO
+  version: 1.0.0
+  license: { name: Usage réservé au COUSP, identifier: LicenseRef-COUSP }
+  description: |
+    API REST de la plateforme de rapports journaliers et de communication du COUSP et de ses partenaires.
+
+    - Dates en ISO 8601. Les horodatages sont en UTC ; `report_date` est une date dans le fuseau de l'organisation.
+    - Les identifiants des rapports, fichiers, conversations et messages sont des UUID créés par le client.
+    - Listes paginées par curseur : `cursor` et `limit` en entrée, `next_cursor` en sortie (`null` à la fin).
+    - Erreurs au format RFC 9457 (`application/problem+json`). Le champ `code` est stable et sert au traitement automatique.
+    - `x-permission` indique la permission exigée. La portée (équipe, service, organisation) vient de `user_roles`.
+    - Une ressource hors de la portée de l'utilisateur répond 404, pour ne pas révéler son existence.
+servers:
+  - url: https://syco.example.org/api/v1
+    description: Adresse à définir au déploiement
+security:
+  - bearer: []
+  - session: []
+tags:
+  - { name: Connexion, description: Authentification et compte personnel }
+  - { name: Rapports, description: Rapports journaliers }
+  - { name: Validation, description: Circuit de validation }
+  - { name: Fichiers, description: Transferts avec reprise }
+  - { name: Synchronisation, description: Données à garder sur le téléphone }
+  - { name: Messagerie, description: Conversations et groupes }
+  - { name: Notifications, description: Notifications et alertes }
+  - { name: Pilotage, description: Indicateurs et exports }
+  - { name: Administration, description: 'Organisations, comptes et réglages' }
+
+paths:
+  # ───────────── Connexion ─────────────
+  /auth/token:
+    post:
+      tags: [Connexion]
+      operationId: createToken
+      summary: Se connecter depuis l'application mobile
+      description: Le jeton est lié à l'appareil et à une organisation active. Il se conserve dans le coffre sécurisé du téléphone.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Credentials'
+                - type: object
+                  required: [device]
+                  properties:
+                    device: { $ref: '#/components/schemas/DeviceInput' }
+      responses:
+        '200':
+          description: Jeton créé, ou second facteur demandé
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/TokenResponse'
+                  - $ref: '#/components/schemas/TwoFactorChallenge'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+    delete:
+      tags: [Connexion]
+      operationId: revokeToken
+      summary: Se déconnecter de l'application mobile
+      responses:
+        '204': { description: Jeton révoqué }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/session:
+    post:
+      tags: [Connexion]
+      operationId: createSession
+      summary: Se connecter depuis le navigateur
+      description: |
+        Crée un cookie de session `HttpOnly`, `Secure`, `SameSite=Lax`. Toute écriture suivante doit envoyer
+        l'en-tête `X-XSRF-TOKEN`, obtenu par `GET /sanctum/csrf-cookie`.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Credentials' } } }
+      responses:
+        '200':
+          description: Session ouverte, ou second facteur demandé
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Me'
+                  - $ref: '#/components/schemas/TwoFactorChallenge'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+    delete:
+      tags: [Connexion]
+      operationId: deleteSession
+      summary: Fermer la session du navigateur
+      responses:
+        '204': { description: Session fermée }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/two-factor:
+    post:
+      tags: [Connexion]
+      operationId: completeTwoFactor
+      summary: Terminer la connexion avec le second facteur
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code]
+              properties:
+                challenge: { type: string }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Connexion terminée. Le jeton n'est présent que pour l'application mobile.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/TokenResponse'
+                  - $ref: '#/components/schemas/Me'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /auth/password/forgot:
+    post:
+      tags: [Connexion]
+      operationId: forgotPassword
+      summary: Demander un lien de réinitialisation
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } }
+      responses:
+        '202': { description: 'Réponse identique, que le compte existe ou non' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /auth/password/reset:
+    post:
+      tags: [Connexion]
+      operationId: resetPassword
+      summary: Choisir un nouveau mot de passe
+      description: Toutes les sessions et tous les jetons du compte sont révoqués.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password]
+              properties:
+                email: { type: string, format: email }
+                token: { type: string }
+                password: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '204': { description: Mot de passe changé }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /me:
+    get:
+      tags: [Connexion]
+      operationId: getMe
+      summary: Lire son profil et ses permissions
+      responses:
+        '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      tags: [Connexion]
+      operationId: updateMe
+      summary: Modifier ses informations personnelles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                phone: { type: [string, 'null'], maxLength: 30 }
+                language: { $ref: '#/components/schemas/Language' }
+                availability: { $ref: '#/components/schemas/Availability' }
+      responses:
+        '200': { description: Profil modifié, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /me/password:
+    put:
+      tags: [Connexion]
+      operationId: changePassword
+      summary: Changer son mot de passe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password]
+              properties:
+                current_password: { type: string }
+                password: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '204': { description: Mot de passe changé. Les autres appareils sont déconnectés. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /me/active-organization:
+    put:
+      tags: [Connexion]
+      operationId: switchOrganization
+      summary: Changer d'organisation active
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [organization_id], properties: { organization_id: { $ref: '#/components/schemas/Id' } } } } }
+      responses:
+        '200': { description: Organisation active changée, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /me/logins:
+    get:
+      tags: [Connexion]
+      operationId: listMyLogins
+      summary: Consulter l'historique de ses connexions
+      parameters: [ { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200':
+          description: Connexions, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          required: [succeeded, created_at]
+                          properties:
+                            succeeded: { type: boolean }
+                            ip_address: { type: [string, 'null'] }
+                            user_agent: { type: [string, 'null'] }
+                            created_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /me/devices:
+    get:
+      tags: [Connexion]
+      operationId: listMyDevices
+      summary: Lister ses appareils connectés
+      responses:
+        '200':
+          description: Appareils
+          content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Device' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /me/devices/{device_id}:
+    parameters: [ { $ref: '#/components/parameters/DeviceIdPath' } ]
+    put:
+      tags: [Connexion]
+      operationId: updateMyDevice
+      summary: Enregistrer le jeton de notification de l'appareil
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [push_token], properties: { push_token: { type: [string, 'null'] }, app_version: { type: string, maxLength: 20 } } } } }
+      responses:
+        '200': { description: Appareil enregistré, content: { application/json: { schema: { $ref: '#/components/schemas/Device' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Connexion]
+      operationId: revokeMyDevice
+      summary: Révoquer un appareil perdu
+      description: Au prochain appel, l'appareil reçoit `DEVICE_REVOKED` et efface sa base locale.
+      responses:
+        '204': { description: Appareil révoqué }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────── Rapports ─────────────
+  /reports:
+    get:
+      tags: [Rapports]
+      operationId: listReports
+      summary: Lister et rechercher les rapports de sa portée
+      description: |
+        Sans la permission `reports.view`, la liste se limite à ses propres rapports.
+        Les rapports des partenaires demandent en plus `reports.view_partners` et `include_partners=true`.
+        Les archives se lisent avec `status=archived`.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { name: q, in: query, description: 'Référence, nom de l''agent ou texte du rapport', schema: { type: string, minLength: 2 } }
+        - { name: status, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/ReportStatus' } } }
+        - { name: awaiting_my_review, in: query, description: Seulement les rapports qui attendent ma décision, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/OrganizationFilter' }
+        - { $ref: '#/components/parameters/DepartmentFilter' }
+        - { $ref: '#/components/parameters/TeamFilter' }
+        - { $ref: '#/components/parameters/ZoneFilter' }
+        - { name: author_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { $ref: '#/components/parameters/IncludePartners' }
+      responses:
+        '200':
+          description: Page de rapports
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/ReportSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /reports/{report_id}:
+    parameters: [ { $ref: '#/components/parameters/ReportId' } ]
+    get:
+      tags: [Rapports]
+      operationId: getReport
+      summary: Lire un rapport complet
+      description: La lecture d'un rapport partenaire est inscrite au journal d'audit.
+      responses:
+        '200': { description: Rapport, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Rapports]
+      operationId: saveReport
+      summary: Créer ou enregistrer son rapport
+      description: |
+        Remplace tout le contenu du rapport. `base_version` vaut `null` à la création, puis la dernière version reçue.
+        Les fichiers cités doivent déjà être déclarés par `POST /media`, mais leur transfert peut être en cours.
+        Si un autre appareil a modifié le rapport, la réponse 409 `REPORT_VERSION_CONFLICT` contient la version du serveur
+        dans `current` : l'application garde les deux textes et demande à l'agent de choisir.
+        Si un rapport existe déjà à cette date, la réponse 409 `REPORT_DUPLICATE_DATE` donne son identifiant.
+      x-permission: reports.write
+      x-sync-operation: report.save
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/DeviceHeader' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReportInput' } } }
+      responses:
+        '200': { description: Rapport enregistré, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '201': { description: Rapport créé, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/ReportConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [Rapports]
+      operationId: deleteDraft
+      summary: Supprimer son brouillon
+      x-permission: reports.write
+      x-sync-operation: report.delete_draft
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/DeviceHeader' } ]
+      responses:
+        '204': { description: Brouillon supprimé }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ReportConflict' }
+  /reports/{report_id}/submit:
+    parameters: [ { $ref: '#/components/parameters/ReportId' } ]
+    post:
+      tags: [Rapports]
+      operationId: submitReport
+      summary: Soumettre son rapport
+      description: |
+        Refusé avec `REPORT_MEDIA_PENDING` tant qu'une pièce jointe n'est pas arrivée et vérifiée, et avec
+        `REPORT_SECTION_REQUIRED` si une rubrique obligatoire est vide. L'heure du serveur fait foi.
+      x-permission: reports.write
+      x-sync-operation: report.submit
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/DeviceHeader' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { $ref: '#/components/schemas/Version' }
+                client_submitted_at: { type: string, format: date-time }
+      responses:
+        '200': { description: 'Rapport soumis, avec sa référence', content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ReportConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /reports/{report_id}/history:
+    parameters: [ { $ref: '#/components/parameters/ReportId' } ]
+    get:
+      tags: [Rapports]
+      operationId: getReportHistory
+      summary: Lire l'historique d'un rapport
+      responses:
+        '200':
+          description: Changements de statut, du plus récent au plus ancien
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [new_status, created_at]
+                      properties:
+                        actor: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ] }
+                        previous_status: { oneOf: [ { $ref: '#/components/schemas/ReportStatus' }, { type: 'null' } ] }
+                        new_status: { $ref: '#/components/schemas/ReportStatus' }
+                        comment: { type: [string, 'null'] }
+                        created_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/{report_id}/reviews:
+    parameters: [ { $ref: '#/components/parameters/ReportId' } ]
+    get:
+      tags: [Validation]
+      operationId: listReviews
+      summary: Lire les étapes de validation
+      responses:
+        '200':
+          description: Étapes du cycle en cours et des cycles précédents
+          content: { application/json: { schema: { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/ReviewStep' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Validation]
+      operationId: reviewReport
+      summary: 'Prendre en charge, valider, retourner ou rejeter un rapport'
+      description: |
+        `comment` est obligatoire pour `return` et `reject`. Le rapport devient `validated` à la dernière étape du circuit.
+        Un agent ne traite jamais son propre rapport.
+      x-permission: reports.validate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              properties:
+                decision: { type: string, enum: [start, approve, return, reject] }
+                version: { $ref: '#/components/schemas/Version' }
+                comment: { type: string, maxLength: 2000 }
+      responses:
+        '200': { description: Décision enregistrée, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ReportConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /reports/{report_id}/reopen:
+    parameters: [ { $ref: '#/components/parameters/ReportId' } ]
+    post:
+      tags: [Validation]
+      operationId: reopenReport
+      summary: Rouvrir un rapport validé ou rejeté
+      x-permission: reports.reopen
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [version, reason], properties: { version: { $ref: '#/components/schemas/Version' }, reason: { type: string, minLength: 1, maxLength: 2000 } } } } }
+      responses:
+        '200': { description: Rapport à corriger, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ReportConflict' }
+
+  # ───────────── Fichiers ─────────────
+  /media:
+    post:
+      tags: [Fichiers]
+      operationId: declareMedia
+      summary: Déclarer un fichier avant son transfert
+      description: Répéter la même déclaration renvoie le fichier existant et sa position de reprise.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MediaInput' } } }
+      responses:
+        '200': { description: Fichier déjà déclaré, content: { application/json: { schema: { $ref: '#/components/schemas/Media' } } } }
+        '201': { description: Fichier déclaré, content: { application/json: { schema: { $ref: '#/components/schemas/Media' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/MediaConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /media/{media_id}:
+    parameters: [ { $ref: '#/components/parameters/MediaId' } ]
+    get:
+      tags: [Fichiers]
+      operationId: getMedia
+      summary: Lire l'état d'un fichier et sa position de reprise
+      responses:
+        '200': { description: Fichier, content: { application/json: { schema: { $ref: '#/components/schemas/Media' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Fichiers]
+      operationId: uploadMediaChunk
+      summary: Envoyer la suite du fichier
+      description: |
+        `Upload-Offset` doit être égal à `received_bytes`. Sinon la réponse 409 `MEDIA_OFFSET_MISMATCH` donne la bonne position.
+        Taille conseillée d'un morceau : 1 Mio, 256 Kio sur un réseau faible.
+      parameters:
+        - { name: Upload-Offset, in: header, required: true, schema: { type: integer, format: int64, minimum: 0 } }
+      requestBody:
+        required: true
+        content: { application/offset+octet-stream: { schema: { type: string, format: binary, maxLength: 5242880 } } }
+      responses:
+        '200': { description: Morceau reçu, content: { application/json: { schema: { $ref: '#/components/schemas/Media' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MediaConflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+  /media/{media_id}/complete:
+    parameters: [ { $ref: '#/components/parameters/MediaId' } ]
+    post:
+      tags: [Fichiers]
+      operationId: completeMedia
+      summary: Terminer le transfert
+      description: |
+        Le serveur recalcule l'empreinte, vérifie le type réel et lance l'antivirus. Le fichier passe à `verifying`,
+        puis à `ready` ou `rejected`. Le résultat arrive par WebSocket et par `GET /media/{media_id}`.
+      x-sync-operation: media.complete
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/DeviceHeader' } ]
+      responses:
+        '202': { description: Vérification en cours, content: { application/json: { schema: { $ref: '#/components/schemas/Media' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MediaConflict' }
+  /media/{media_id}/content:
+    parameters: [ { $ref: '#/components/parameters/MediaId' } ]
+    get:
+      tags: [Fichiers]
+      operationId: downloadMedia
+      summary: Ouvrir un fichier
+      description: 'Renvoie une adresse signée, valable 5 minutes, à ouvrir sans jeton. Le droit d''accès suit le rapport ou la conversation.'
+      parameters:
+        - { name: variant, in: query, schema: { type: string, enum: [original, thumbnail], default: original } }
+      responses:
+        '200': { description: Adresse signée, content: { application/json: { schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MediaConflict' }
+
+  # ───────────── Synchronisation ─────────────
+  /sync/bootstrap:
+    get:
+      tags: [Synchronisation]
+      operationId: syncBootstrap
+      summary: Charger les données nécessaires au travail hors ligne
+      responses:
+        '200':
+          description: Données initiales
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server_time, cursor, me, report_template, zones, reports, conversations]
+                properties:
+                  server_time: { type: string, format: date-time, description: Sert à détecter une horloge de téléphone décalée }
+                  cursor: { type: string, description: À passer au premier appel de `/sync/changes` }
+                  me: { $ref: '#/components/schemas/Me' }
+                  report_template: { $ref: '#/components/schemas/ReportTemplate' }
+                  zones: { type: array, items: { $ref: '#/components/schemas/Zone' } }
+                  reports: { type: array, description: Ses rapports des 30 derniers jours, items: { $ref: '#/components/schemas/Report' } }
+                  conversations: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /sync/changes:
+    get:
+      tags: [Synchronisation]
+      operationId: syncChanges
+      summary: Lire ce qui a changé depuis le dernier passage
+      description: |
+        Un même élément peut revenir deux fois : le client remplace par identifiant. Si le curseur est trop ancien,
+        la réponse 410 `SYNC_CURSOR_EXPIRED` demande de refaire `/sync/bootstrap`, sans toucher aux données non envoyées.
+      parameters:
+        - { name: cursor, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Changements
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server_time, cursor, has_more, reports, conversations, notifications]
+                properties:
+                  server_time: { type: string, format: date-time }
+                  cursor: { type: string }
+                  has_more: { type: boolean }
+                  reports: { type: array, items: { $ref: '#/components/schemas/Report' } }
+                  conversations: { type: array, items: { $ref: '#/components/schemas/Conversation' } }
+                  notifications: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+                  report_template: { oneOf: [ { $ref: '#/components/schemas/ReportTemplate' }, { type: 'null' } ], description: Présent seulement si le modèle a changé }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '410': { $ref: '#/components/responses/CursorExpired' }
+
+  # ───────────── Messagerie ─────────────
+  /directory:
+    get:
+      tags: [Messagerie]
+      operationId: searchDirectory
+      summary: Chercher une personne à contacter
+      description: Son organisation, et celles liées par un accord de messagerie en cours.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Personnes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Person' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /conversations:
+    get:
+      tags: [Messagerie]
+      operationId: listConversations
+      summary: Lister ses conversations
+      parameters: [ { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200':
+          description: 'Conversations, la plus active en premier'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Conversation' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Messagerie]
+      operationId: createConversation
+      summary: Ouvrir une conversation privée ou créer un groupe
+      description: |
+        Une conversation privée existe une seule fois entre deux personnes : la réponse 200 renvoie celle qui existe déjà.
+        Un groupe demande `conversations.create_group`, ou `conversations.create_cross_group` entre organisations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, type, member_ids]
+              properties:
+                id: { $ref: '#/components/schemas/Id' }
+                type: { $ref: '#/components/schemas/ConversationType' }
+                name: { type: string, minLength: 1, maxLength: 150, description: Obligatoire pour un groupe }
+                member_ids: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '200': { description: Conversation privée existante, content: { application/json: { schema: { $ref: '#/components/schemas/Conversation' } } } }
+        '201': { description: Conversation créée, content: { application/json: { schema: { $ref: '#/components/schemas/Conversation' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /conversations/{conversation_id}:
+    parameters: [ { $ref: '#/components/parameters/ConversationId' } ]
+    get:
+      tags: [Messagerie]
+      operationId: getConversation
+      summary: Lire une conversation et ses membres
+      responses:
+        '200':
+          description: Conversation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Conversation'
+                  - { type: object, required: [members], properties: { members: { type: array, items: { $ref: '#/components/schemas/ConversationMember' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Messagerie]
+      operationId: updateGroup
+      summary: Renommer un groupe
+      description: Réservé aux administrateurs du groupe.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 150 } } } } }
+      responses:
+        '200': { description: Groupe modifié, content: { application/json: { schema: { $ref: '#/components/schemas/Conversation' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /conversations/{conversation_id}/members/{user_id}:
+    parameters: [ { $ref: '#/components/parameters/ConversationId' }, { $ref: '#/components/parameters/UserId' } ]
+    put:
+      tags: [Messagerie]
+      operationId: putGroupMember
+      summary: Ajouter un membre ou changer son rôle
+      description: Réservé aux administrateurs du groupe.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: '#/components/schemas/GroupRole' } } } } }
+      responses:
+        '200': { description: Membre enregistré, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationMember' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Messagerie]
+      operationId: removeGroupMember
+      summary: Retirer un membre ou quitter le groupe
+      responses:
+        '204': { description: Membre retiré. Ses messages restent. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /conversations/{conversation_id}/messages:
+    parameters: [ { $ref: '#/components/parameters/ConversationId' } ]
+    get:
+      tags: [Messagerie]
+      operationId: listMessages
+      summary: Lire les messages
+      description: '`before_seq` remonte l''historique. `after_seq` rattrape les messages manqués après une coupure. Les deux ne se combinent pas.'
+      parameters:
+        - { name: before_seq, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: after_seq, in: query, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: q, in: query, description: Recherche dans la conversation, schema: { type: string, minLength: 2 } }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Messages par `seq` croissant
+          content: { application/json: { schema: { type: object, required: [data, has_more], properties: { data: { type: array, items: { $ref: '#/components/schemas/Message' } }, has_more: { type: boolean } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Messagerie]
+      operationId: sendMessage
+      summary: Envoyer un message
+      description: |
+        La réponse n'arrive qu'après l'enregistrement en base. Le même `id` renvoie toujours le même message.
+        Les niveaux `urgent` et `critical` demandent la permission `messages.send_urgent`.
+      x-sync-operation: message.send
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/DeviceHeader' } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/MessageInput' } } }
+      responses:
+        '200': { description: Message déjà enregistré, content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '201': { description: Message enregistré, content: { application/json: { schema: { $ref: '#/components/schemas/Message' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /conversations/{conversation_id}/receipts:
+    parameters: [ { $ref: '#/components/parameters/ConversationId' } ]
+    put:
+      tags: [Messagerie]
+      operationId: updateReceipts
+      summary: Signaler les messages reçus et lus
+      description: Les valeurs ne reculent jamais. Un numéro plus ancien est ignoré.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [last_delivered_seq]
+              properties:
+                last_delivered_seq: { type: integer, format: int64, minimum: 0 }
+                last_read_seq: { type: integer, format: int64, minimum: 0 }
+      responses:
+        '204': { description: Accusés enregistrés }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /conversations/{conversation_id}/mute:
+    parameters: [ { $ref: '#/components/parameters/ConversationId' } ]
+    put:
+      tags: [Messagerie]
+      operationId: muteConversation
+      summary: Couper les notifications d'une conversation
+      description: Les messages urgents et critiques sont toujours notifiés.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [muted_until], properties: { muted_until: { type: [string, 'null'], format: date-time } } } } }
+      responses:
+        '204': { description: Réglage enregistré }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────── Notifications ─────────────
+  /notifications:
+    get:
+      tags: [Notifications]
+      operationId: listNotifications
+      summary: Lister ses notifications
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data, unread_count], properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } }, unread_count: { type: integer } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /notifications/read:
+    post:
+      tags: [Notifications]
+      operationId: markNotificationsRead
+      summary: Marquer des notifications comme lues
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, required: [ids], additionalProperties: false, properties: { ids: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/Id' } } } }
+                - { type: object, required: [all], additionalProperties: false, properties: { all: { type: boolean, const: true } } }
+      responses:
+        '204': { description: Notifications lues }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /alerts:
+    post:
+      tags: [Notifications]
+      operationId: publishAlert
+      summary: Diffuser une instruction ou une alerte opérationnelle
+      description: |
+        Crée une notification par destinataire. La notification push ne contient que le type et le niveau, jamais le texte.
+        Le texte ne doit contenir aucune donnée de patient. Ce canal ne remplace pas la déclaration officielle d'une urgence sanitaire.
+      x-permission: alerts.publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, title, body, audience]
+              properties:
+                type: { type: string, enum: [instruction.new, alert.operational] }
+                priority: { $ref: '#/components/schemas/Priority' }
+                title: { type: string, minLength: 1, maxLength: 150 }
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                audience:
+                  type: object
+                  minProperties: 1
+                  properties:
+                    organization_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+                    department_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+                    team_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+                    zone_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+      responses:
+        '202': { description: Diffusion lancée, content: { application/json: { schema: { type: object, required: [recipients], properties: { recipients: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  # ───────────── Pilotage ─────────────
+  /dashboard:
+    get:
+      tags: [Pilotage]
+      operationId: getDashboard
+      summary: Lire les indicateurs de sa portée
+      description: |
+        `missing` compte les rapports attendus et non transmis, brouillons compris. Les indicateurs globaux
+        (`users`, `partner_organizations`) ne sont fournis qu'aux rôles du COUSP.
+      x-permission: dashboard.view
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/OrganizationFilter' }
+        - { $ref: '#/components/parameters/DepartmentFilter' }
+        - { $ref: '#/components/parameters/TeamFilter' }
+        - { $ref: '#/components/parameters/ZoneFilter' }
+        - { $ref: '#/components/parameters/IncludePartners' }
+      responses:
+        '200': { description: Indicateurs, content: { application/json: { schema: { $ref: '#/components/schemas/Dashboard' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dashboard/missing-reports:
+    get:
+      tags: [Pilotage]
+      operationId: listMissingReports
+      summary: Lister les agents dont le rapport manque
+      x-permission: dashboard.view
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/OrganizationFilter' }
+        - { $ref: '#/components/parameters/TeamFilter' }
+        - { $ref: '#/components/parameters/IncludePartners' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Agents à relancer
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Person' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /exports:
+    post:
+      tags: [Pilotage]
+      operationId: createExport
+      summary: Demander un export PDF ou Excel
+      description: L'export suit les mêmes droits que la liste. Il est inscrit au journal d'audit.
+      x-permission: reports.export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, format]
+              properties:
+                kind: { type: string, enum: [report, report_list, statistics, audit_log], description: '`audit_log` demande aussi `audit.view`' }
+                format: { type: string, enum: [pdf, xlsx] }
+                report_id: { $ref: '#/components/schemas/Id' }
+                filters: { type: object, description: Mêmes noms que les filtres de la liste, additionalProperties: true }
+      responses:
+        '202': { description: Export en préparation, content: { application/json: { schema: { $ref: '#/components/schemas/Export' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /exports/{export_id}:
+    parameters: [ { name: export_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    get:
+      tags: [Pilotage]
+      operationId: getExport
+      summary: Suivre un export
+      responses:
+        '200': { description: 'État de l''export. Le fichier est effacé après 24 heures.', content: { application/json: { schema: { $ref: '#/components/schemas/Export' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────── Administration ─────────────
+  /organizations:
+    get:
+      tags: [Administration]
+      operationId: listOrganizations
+      summary: Lister les organisations
+      x-permission: organizations.manage
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Organisations
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Organization' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Administration]
+      operationId: createOrganization
+      summary: Enregistrer une organisation
+      x-permission: organizations.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OrganizationInput' } } }
+      responses:
+        '201': { description: Organisation créée, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /organizations/{organization_id}:
+    parameters: [ { name: organization_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    get:
+      tags: [Administration]
+      operationId: getOrganization
+      summary: Lire une organisation
+      responses:
+        '200': { description: Organisation, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Administration]
+      operationId: updateOrganization
+      summary: 'Modifier, activer ou désactiver une organisation'
+      x-permission: organizations.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OrganizationPatch' } } }
+      responses:
+        '200': { description: Organisation modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /organizations/{organization_id}/settings:
+    parameters: [ { name: organization_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    get:
+      tags: [Administration]
+      operationId: getSettings
+      summary: Lire les réglages d'une organisation
+      x-permission: structures.manage
+      responses:
+        '200': { description: Réglages, content: { application/json: { schema: { $ref: '#/components/schemas/OrganizationSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Administration]
+      operationId: updateSettings
+      summary: Modifier les réglages d'une organisation
+      x-permission: structures.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OrganizationSettings' } } }
+      responses:
+        '200': { description: Réglages enregistrés, content: { application/json: { schema: { $ref: '#/components/schemas/OrganizationSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /partnerships:
+    get:
+      tags: [Administration]
+      operationId: listPartnerships
+      summary: Lister les accords de partage
+      description: Le COUSP voit tous les accords. Un partenaire voit le sien.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Accords
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Partnership' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Administration]
+      operationId: createPartnership
+      summary: Créer un accord avec un partenaire
+      x-permission: partnerships.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnershipInput' } } }
+      responses:
+        '201': { description: Accord créé, content: { application/json: { schema: { $ref: '#/components/schemas/Partnership' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /partnerships/{partnership_id}:
+    parameters: [ { name: partnership_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    put:
+      tags: [Administration]
+      operationId: updatePartnership
+      summary: Modifier ou prolonger un accord
+      description: Pour suspendre un accord, fixer `ends_on` à la veille. L'effet est immédiat.
+      x-permission: partnerships.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PartnershipInput' } } }
+      responses:
+        '200': { description: Accord modifié, content: { application/json: { schema: { $ref: '#/components/schemas/Partnership' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /departments:
+    get:
+      tags: [Administration]
+      operationId: listDepartments
+      summary: Lister les directions et services
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Directions et services
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Department' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Administration]
+      operationId: createDepartment
+      summary: Créer une direction ou un service
+      x-permission: structures.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentInput' } } }
+      responses:
+        '201': { description: Structure créée, content: { application/json: { schema: { $ref: '#/components/schemas/Department' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /departments/{department_id}:
+    parameters: [ { name: department_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    put:
+      tags: [Administration]
+      operationId: updateDepartment
+      summary: Modifier une direction ou un service
+      x-permission: structures.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DepartmentInput' } } }
+      responses:
+        '200': { description: Structure modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/Department' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /teams:
+    get:
+      tags: [Administration]
+      operationId: listTeams
+      summary: Lister les équipes
+      parameters:
+        - { $ref: '#/components/parameters/DepartmentFilter' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Équipes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Team' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Administration]
+      operationId: createTeam
+      summary: Créer une équipe
+      x-permission: structures.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TeamInput' } } }
+      responses:
+        '201': { description: Équipe créée, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /teams/{team_id}:
+    parameters: [ { name: team_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    put:
+      tags: [Administration]
+      operationId: updateTeam
+      summary: Modifier une équipe
+      x-permission: structures.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TeamInput' } } }
+      responses:
+        '200': { description: Équipe modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /zones:
+    get:
+      tags: [Administration]
+      operationId: listZones
+      summary: Lister les zones d'intervention
+      parameters:
+        - { name: parent_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Zones
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Zone' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /users:
+    get:
+      tags: [Administration]
+      operationId: listUsers
+      summary: Lister les comptes de son organisation
+      x-permission: users.manage
+      parameters:
+        - { name: q, in: query, description: 'Nom, téléphone ou matricule', schema: { type: string, minLength: 2 } }
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/RoleCode' } }
+        - { name: is_active, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/OrganizationFilter' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Comptes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Administration]
+      operationId: createUser
+      summary: Créer un compte et envoyer l'invitation
+      description: La personne choisit son mot de passe avec le lien reçu.
+      x-permission: users.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } }
+      responses:
+        '201': { description: Compte créé, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /users/{user_id}:
+    parameters: [ { $ref: '#/components/parameters/UserId' } ]
+    get:
+      tags: [Administration]
+      operationId: getUser
+      summary: Lire un compte
+      x-permission: users.manage
+      responses:
+        '200': { description: Compte, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Administration]
+      operationId: updateUser
+      summary: 'Modifier, activer ou suspendre un compte'
+      description: La suspension révoque aussitôt les sessions et les jetons.
+      x-permission: users.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UserPatch' } } }
+      responses:
+        '200': { description: Compte modifié, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /users/{user_id}/roles:
+    parameters: [ { $ref: '#/components/parameters/UserId' } ]
+    put:
+      tags: [Administration]
+      operationId: setUserRoles
+      summary: Remplacer les rôles d'une personne
+      description: On ne peut pas attribuer un rôle qui donne plus de droits que les siens.
+      x-permission: roles.assign
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RoleAssignments' } } }
+      responses:
+        '200': { description: Rôles enregistrés, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /users/{user_id}/assignments:
+    parameters: [ { $ref: '#/components/parameters/UserId' } ]
+    post:
+      tags: [Administration]
+      operationId: createAssignment
+      summary: Affecter une personne à un service ou une équipe
+      description: Termine l'affectation précédente la veille de `starts_on`.
+      x-permission: structures.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AssignmentInput' } } }
+      responses:
+        '201': { description: Affectation créée, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /roles:
+    get:
+      tags: [Administration]
+      operationId: listRoles
+      summary: Lister les rôles et leurs permissions
+      x-permission: roles.assign
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Rôles
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Role' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /report-templates:
+    get:
+      tags: [Administration]
+      operationId: getReportTemplate
+      summary: Lire le modèle de rapport en vigueur
+      responses:
+        '200': { description: Modèle, content: { application/json: { schema: { $ref: '#/components/schemas/ReportTemplate' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Administration]
+      operationId: publishReportTemplate
+      summary: Publier une nouvelle version du modèle
+      description: Les rapports déjà commencés gardent leur version.
+      x-permission: templates.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReportTemplateInput' } } }
+      responses:
+        '201': { description: Version publiée, content: { application/json: { schema: { $ref: '#/components/schemas/ReportTemplate' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /review-workflows:
+    get:
+      tags: [Administration]
+      operationId: listWorkflows
+      summary: Lister les circuits de validation
+      x-permission: workflows.manage
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Circuits
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/ReviewWorkflow' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Administration]
+      operationId: createWorkflow
+      summary: Créer un circuit de validation
+      description: 'Le circuit le plus précis l''emporte : équipe, puis service, puis organisation.'
+      x-permission: workflows.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReviewWorkflowInput' } } }
+      responses:
+        '201': { description: Circuit créé, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewWorkflow' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /review-workflows/{workflow_id}:
+    parameters: [ { name: workflow_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
+    put:
+      tags: [Administration]
+      operationId: updateWorkflow
+      summary: Modifier un circuit de validation
+      description: Les rapports déjà soumis finissent leur circuit actuel.
+      x-permission: workflows.manage
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReviewWorkflowInput' } } }
+      responses:
+        '200': { description: Circuit modifié, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewWorkflow' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /audit-logs:
+    get:
+      tags: [Administration]
+      operationId: listAuditLogs
+      summary: Consulter le journal d'audit
+      x-permission: audit.view
+      parameters:
+        - { name: action, in: query, schema: { type: string } }
+        - { name: user_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Actions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/AuditLog' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, description: Application mobile }
+    session: { type: apiKey, in: cookie, name: syco_session, description: 'Navigateur, avec l''en-tête X-XSRF-TOKEN pour les écritures' }
+
+  parameters:
+    Cursor: { name: cursor, in: query, schema: { type: string } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+    From: { name: from, in: query, schema: { type: string, format: date } }
+    To: { name: to, in: query, description: Jour inclus. La période ne dépasse pas 366 jours., schema: { type: string, format: date } }
+    OrganizationFilter: { name: organization_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+    DepartmentFilter: { name: department_id, in: query, description: Direction ou service. Les sous-services sont compris., schema: { $ref: '#/components/schemas/Id' } }
+    TeamFilter: { name: team_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+    ZoneFilter: { name: zone_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+    IncludePartners: { name: include_partners, in: query, description: Demande la permission `reports.view_partners`, schema: { type: boolean, default: false } }
+    ReportId: { name: report_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    MediaId: { name: media_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    ConversationId: { name: conversation_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    UserId: { name: user_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    DeviceIdPath: { name: device_id, in: path, required: true, schema: { type: string, maxLength: 100 } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        UUID créé avec l'opération et gardé dans la file d'attente du téléphone. Le même envoi répété renvoie la première réponse.
+        La même clé avec un autre contenu renvoie 422 `IDEMPOTENCY_KEY_REUSED`.
+      schema: { $ref: '#/components/schemas/Id' }
+    DeviceHeader: { name: X-Device-Id, in: header, required: true, schema: { type: string, maxLength: 100 } }
+
+  responses:
+    Unauthenticated: { description: '`UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED` ou `DEVICE_REVOKED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Forbidden: { description: '`FORBIDDEN`, `REPORT_AUTHOR_ONLY` ou `REPORT_SELF_REVIEW`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    NotFound: { description: '`NOT_FOUND` : ressource absente ou hors de sa portée', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Conflict: { description: '`ALREADY_EXISTS`, `DIRECT_TWO_MEMBERS` ou `PARTNERSHIP_REQUIRED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    ReportConflict:
+      description: '`REPORT_VERSION_CONFLICT`, `REPORT_DUPLICATE_DATE`, `REPORT_MEDIA_PENDING`, `REPORT_LOCKED`, `REPORT_IMMUTABLE`, `REPORT_TRANSITION` ou `REVIEW_FINAL`'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  current: { $ref: '#/components/schemas/Report' }
+                  existing_report_id: { $ref: '#/components/schemas/Id' }
+                  pending_media_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+          example: { type: 'about:blank', title: Rapport modifié sur un autre appareil, status: 409, code: REPORT_VERSION_CONFLICT }
+    MediaConflict:
+      description: '`MEDIA_OFFSET_MISMATCH`, `MEDIA_NOT_READY`, `MEDIA_INCOMPLETE`, `MEDIA_REJECTED` ou `ALREADY_EXISTS`'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - { type: object, properties: { received_bytes: { type: integer, format: int64 } } }
+    TooLarge: { description: '`CHUNK_TOO_LARGE`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    CursorExpired: { description: '`SYNC_CURSOR_EXPIRED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Invalid:
+      description: '`VALIDATION_FAILED`, `REPORT_SECTION_REQUIRED`, `REPORT_DATE_FUTURE`, `REPORT_REASON_REQUIRED` ou `IDEMPOTENCY_KEY_REUSED`'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - { type: object, properties: { errors: { type: object, description: Messages par champ, additionalProperties: { type: array, items: { type: string } } } } }
+          example: { type: 'about:blank', title: Rubrique obligatoire vide, status: 422, code: REPORT_SECTION_REQUIRED, errors: { sections.results: [Cette rubrique est obligatoire.] } }
+    TooMany:
+      description: '`TOO_MANY_REQUESTS`'
+      headers: { Retry-After: { schema: { type: integer } } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+
+  schemas:
+    Id: { type: string, format: uuid }
+    Version: { type: integer, minimum: 1, description: Version lue par le client. Elle augmente à chaque écriture. }
+    Language: { type: string, enum: [fr, en] }
+    Availability: { type: string, enum: [available, unavailable] }
+    Priority: { type: string, enum: [normal, important, urgent, critical], default: normal }
+    ReportStatus: { type: string, enum: [draft, submitted, in_review, correction_requested, validated, rejected, archived] }
+    ConversationType: { type: string, enum: [direct, group] }
+    GroupRole: { type: string, enum: [member, admin] }
+    RoleCode: { type: string, enum: [cousp_admin, coordinator, partner_admin, service_manager, team_leader, field_agent, observer] }
+    NewPassword: { type: string, minLength: 12, maxLength: 128 }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string, description: Message affichable dans la langue de l'utilisateur }
+        status: { type: integer }
+        code: { type: string, pattern: '^[A-Z_]+$' }
+        detail: { type: string }
+    Page: { type: object, required: [next_cursor], properties: { next_cursor: { type: [string, 'null'] } } }
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        organization_id: { $ref: '#/components/schemas/Id' }
+    DeviceInput:
+      type: object
+      required: [id, platform]
+      properties:
+        id: { type: string, maxLength: 100, description: Identifiant d'installation }
+        platform: { type: string, enum: [android, ios, web] }
+        app_version: { type: string, maxLength: 20 }
+    Device:
+      allOf:
+        - $ref: '#/components/schemas/DeviceInput'
+        - { type: object, required: [last_seen_at], properties: { last_seen_at: { type: string, format: date-time }, revoked_at: { type: [string, 'null'], format: date-time } } }
+    TokenResponse:
+      type: object
+      required: [token, expires_at, me]
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time, description: Durée glissante de 30 jours }
+        me: { $ref: '#/components/schemas/Me' }
+    TwoFactorChallenge: { type: object, required: [challenge], properties: { challenge: { type: string, description: Valable 5 minutes } } }
+    Ref: { type: object, required: [id, name], properties: { id: { $ref: '#/components/schemas/Id' }, name: { type: string } } }
+    Person:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        job_title: { type: [string, 'null'] }
+        organization: { $ref: '#/components/schemas/Ref' }
+        team: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        availability: { $ref: '#/components/schemas/Availability' }
+        is_online: { type: boolean }
+    Me:
+      type: object
+      required: [id, email, first_name, last_name, language, availability, active_organization, organizations, permissions]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        email: { type: string, format: email }
+        first_name: { type: string }
+        middle_name: { type: [string, 'null'] }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        employee_number: { type: [string, 'null'] }
+        job_title: { type: [string, 'null'] }
+        language: { $ref: '#/components/schemas/Language' }
+        availability: { $ref: '#/components/schemas/Availability' }
+        two_factor_enabled: { type: boolean }
+        active_organization: { $ref: '#/components/schemas/Organization' }
+        organizations: { type: array, items: { $ref: '#/components/schemas/Ref' } }
+        assignment: { oneOf: [ { $ref: '#/components/schemas/Assignment' }, { type: 'null' } ] }
+        permissions: { type: array, description: Codes de permission. Ils servent à l'affichage ; le serveur contrôle toujours., items: { type: string } }
+
+    # Rapports
+    ReportSummary:
+      type: object
+      required: [id, report_date, status, version, author, organization, updated_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        reference: { type: [string, 'null'], examples: [COUSP-RJ-2026-000042] }
+        report_date: { type: string, format: date }
+        status: { $ref: '#/components/schemas/ReportStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+        author: { $ref: '#/components/schemas/Ref' }
+        organization: { $ref: '#/components/schemas/Ref' }
+        department: { $ref: '#/components/schemas/Ref' }
+        team: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        zone: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        mission_title: { type: string }
+        attachment_count: { type: integer }
+        submitted_at: { type: [string, 'null'], format: date-time }
+        validated_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: string, format: date-time }
+    Report:
+      allOf:
+        - $ref: '#/components/schemas/ReportSummary'
+        - type: object
+          required: [template_id, sections, attachments]
+          properties:
+            template_id: { $ref: '#/components/schemas/Id' }
+            location_name: { type: [string, 'null'] }
+            status_reason: { type: [string, 'null'], description: Observation du responsable }
+            sections: { type: array, items: { $ref: '#/components/schemas/ReportSection' } }
+            attachments: { type: array, items: { $ref: '#/components/schemas/ReportAttachment' } }
+    ReportSection:
+      type: object
+      required: [section_key, content]
+      properties:
+        section_key: { type: string, maxLength: 50, examples: [activities] }
+        title: { type: string, readOnly: true }
+        content:
+          type: object
+          description: 'Blocs de l''éditeur : paragraphes, titres et listes. Le serveur en tire le texte brut et refuse tout autre type de bloc.'
+          required: [type, content]
+          properties: { type: { type: string, const: doc }, content: { type: array, items: { type: object } } }
+    ReportAttachmentInput:
+      type: object
+      required: [id, media_id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        media_id: { $ref: '#/components/schemas/Id' }
+        section_key: { type: [string, 'null'], maxLength: 50 }
+        caption: { type: [string, 'null'], maxLength: 500 }
+        position: { type: integer, minimum: 0, default: 0 }
+    ReportAttachment:
+      allOf:
+        - $ref: '#/components/schemas/ReportAttachmentInput'
+        - { type: object, required: [media], properties: { media: { $ref: '#/components/schemas/Media' } } }
+    ReportInput:
+      type: object
+      required: [base_version, report_date, template_id, mission_title, sections, attachments]
+      properties:
+        base_version: { oneOf: [ { $ref: '#/components/schemas/Version' }, { type: 'null' } ] }
+        report_date: { type: string, format: date, description: 'Figée après la première soumission, jamais dans le futur' }
+        template_id: { $ref: '#/components/schemas/Id' }
+        mission_title: { type: string, maxLength: 255 }
+        zone_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        location_name: { type: [string, 'null'], maxLength: 255 }
+        sections: { type: array, items: { $ref: '#/components/schemas/ReportSection' } }
+        attachments: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/ReportAttachmentInput' } }
+    ReviewStep:
+      type: object
+      required: [id, cycle, step_order, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        cycle: { type: integer, minimum: 1 }
+        step_order: { type: integer, minimum: 1 }
+        status: { type: string, enum: [waiting, pending, approved, returned, rejected, skipped] }
+        approver: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ] }
+        approver_role: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        decided_by: { oneOf: [ { $ref: '#/components/schemas/Person' }, { type: 'null' } ] }
+        decided_at: { type: [string, 'null'], format: date-time }
+        comments: { type: [string, 'null'] }
+
+    # Fichiers
+    MediaInput:
+      type: object
+      required: [id, kind, original_name, mime_type, byte_size, sha256]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [image, audio, document] }
+        original_name: { type: string, maxLength: 255 }
+        mime_type: { type: string, maxLength: 100, examples: [image/jpeg] }
+        byte_size: { type: integer, format: int64, minimum: 1, description: Limite fixée par les réglages de l'organisation }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        duration_ms: { type: [integer, 'null'], minimum: 0 }
+        captured_at: { type: [string, 'null'], format: date-time }
+    Media:
+      allOf:
+        - $ref: '#/components/schemas/MediaInput'
+        - type: object
+          required: [received_bytes, upload_status]
+          properties:
+            received_bytes: { type: integer, format: int64, description: Position de reprise }
+            upload_status: { type: string, enum: [pending, uploading, verifying, ready, rejected] }
+            has_thumbnail: { type: boolean }
+
+    # Messagerie
+    Conversation:
+      type: object
+      required: [id, type, name, last_message_seq, unread_count]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        type: { $ref: '#/components/schemas/ConversationType' }
+        name: { type: string, description: 'Nom du groupe, ou de l''autre personne' }
+        is_cross_organization: { type: boolean }
+        last_message_seq: { type: integer, format: int64 }
+        last_message: { oneOf: [ { $ref: '#/components/schemas/Message' }, { type: 'null' } ] }
+        last_read_seq: { type: integer, format: int64 }
+        unread_count: { type: integer }
+        muted_until: { type: [string, 'null'], format: date-time }
+    ConversationMember:
+      type: object
+      required: [person, role, last_delivered_seq, last_read_seq]
+      properties:
+        person: { $ref: '#/components/schemas/Person' }
+        role: { $ref: '#/components/schemas/GroupRole' }
+        last_delivered_seq: { type: integer, format: int64 }
+        last_read_seq: { type: integer, format: int64 }
+    MessageInput:
+      type: object
+      required: [id]
+      description: Au moins un texte ou un fichier
+      anyOf: [ { required: [body] }, { required: [media_ids] } ]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        media_ids: { type: array, minItems: 1, maxItems: 10, items: { $ref: '#/components/schemas/Id' } }
+        priority: { $ref: '#/components/schemas/Priority' }
+        reply_to_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        client_sent_at: { type: string, format: date-time }
+    Message:
+      type: object
+      required: [id, conversation_id, seq, sender, body, priority, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        conversation_id: { $ref: '#/components/schemas/Id' }
+        seq: { type: integer, format: int64, description: Ordre dans la conversation }
+        sender: { $ref: '#/components/schemas/Ref' }
+        body: { type: string }
+        priority: { $ref: '#/components/schemas/Priority' }
+        reply_to_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        media: { type: array, items: { $ref: '#/components/schemas/Media' } }
+        created_at: { type: string, format: date-time }
+
+    # Notifications et pilotage
+    Notification:
+      type: object
+      required: [id, type, priority, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [message.new, report.submitted, report.validated, report.returned, report.rejected, report.reminder, instruction.new, alert.operational] }
+        priority: { $ref: '#/components/schemas/Priority' }
+        entity_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        title: { type: string }
+        body: { type: [string, 'null'], description: 'Absent des notifications push' }
+        read_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    ReportCounts:
+      type: object
+      required: [expected, submitted, pending, validated, correction_requested, rejected, missing]
+      properties:
+        expected: { type: integer }
+        submitted: { type: integer, description: 'Transmis au serveur, quel que soit leur statut actuel' }
+        pending: { type: integer, description: 'Soumis ou en cours de validation' }
+        validated: { type: integer }
+        correction_requested: { type: integer }
+        rejected: { type: integer }
+        missing: { type: integer }
+    Dashboard:
+      type: object
+      required: [generated_at, totals, by_organization, by_day, active_agents, online_agents]
+      properties:
+        generated_at: { type: string, format: date-time }
+        users: { type: [integer, 'null'] }
+        partner_organizations: { type: [integer, 'null'] }
+        active_agents: { type: integer }
+        online_agents: { type: integer }
+        totals: { $ref: '#/components/schemas/ReportCounts' }
+        by_organization: { type: array, items: { type: object, required: [organization, counts], properties: { organization: { $ref: '#/components/schemas/Ref' }, counts: { $ref: '#/components/schemas/ReportCounts' }, median_review_hours: { type: [number, 'null'] } } } }
+        by_day: { type: array, items: { type: object, required: [date, counts], properties: { date: { type: string, format: date }, counts: { $ref: '#/components/schemas/ReportCounts' } } } }
+    Export:
+      type: object
+      required: [id, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [queued, running, ready, failed] }
+        download_url: { type: [string, 'null'], format: uri, description: 'Adresse signée, valable 5 minutes' }
+
+    # Administration
+    OrganizationPatch:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        timezone: { type: string, examples: [Africa/Kinshasa, Africa/Lubumbashi] }
+        default_language: { $ref: '#/components/schemas/Language' }
+        is_active: { type: boolean }
+    OrganizationInput:
+      allOf:
+        - $ref: '#/components/schemas/OrganizationPatch'
+        - { type: object, required: [code, name], properties: { code: { type: string, maxLength: 20, pattern: '^[A-Z0-9-]+$', description: Sert aux références des rapports. Non modifiable ensuite. } } }
+    Organization:
+      type: object
+      required: [id, kind, code, name, timezone, default_language, is_active]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [coordinator, partner] }
+        code: { type: string }
+        name: { type: string }
+        timezone: { type: string }
+        default_language: { $ref: '#/components/schemas/Language' }
+        is_active: { type: boolean }
+    OrganizationSettings:
+      type: object
+      required: [report_deadline, reminder_time, max_file_mb]
+      properties:
+        report_deadline: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', examples: ['18:00'], description: Heure locale de l'organisation }
+        reminder_time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', examples: ['17:00'] }
+        max_file_mb: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        archive_after_days: { type: [integer, 'null'], minimum: 1, description: Délai entre validation et archivage }
+        retention_years: { type: [integer, 'null'], minimum: 1, description: 'Sans valeur, rien n''est supprimé' }
+    PartnershipInput:
+      type: object
+      required: [partner_organization_id, share_reports, shared_from_status, allow_messaging, starts_on]
+      properties:
+        partner_organization_id: { $ref: '#/components/schemas/Id' }
+        share_reports: { type: boolean }
+        shared_from_status: { type: string, enum: [submitted, validated], description: 'Partage dès la soumission, ou après la validation interne' }
+        allow_messaging: { type: boolean }
+        starts_on: { type: string, format: date }
+        ends_on: { type: [string, 'null'], format: date }
+    Partnership:
+      allOf:
+        - $ref: '#/components/schemas/PartnershipInput'
+        - { type: object, required: [id, is_active], properties: { id: { $ref: '#/components/schemas/Id' }, is_active: { type: boolean }, approved_by: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] } } }
+    DepartmentInput:
+      type: object
+      required: [type, name]
+      properties:
+        type: { type: string, enum: [direction, service] }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        parent_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        manager_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        is_active: { type: boolean, default: true }
+    Department:
+      allOf: [ { $ref: '#/components/schemas/DepartmentInput' }, { type: object, required: [id], properties: { id: { $ref: '#/components/schemas/Id' } } } ]
+    TeamInput:
+      type: object
+      required: [department_id, name]
+      properties:
+        department_id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        leader_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        is_active: { type: boolean, default: true }
+    Team:
+      allOf: [ { $ref: '#/components/schemas/TeamInput' }, { type: object, required: [id, agent_count], properties: { id: { $ref: '#/components/schemas/Id' }, agent_count: { type: integer } } } ]
+    Zone:
+      type: object
+      required: [id, zone_type, code, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        parent_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        zone_type: { type: string, enum: [province, health_zone, health_area, locality] }
+        code: { type: string }
+        name: { type: string }
+    AssignmentInput:
+      type: object
+      required: [department_id, starts_on, reporting_weekdays]
+      properties:
+        department_id: { $ref: '#/components/schemas/Id' }
+        team_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        zone_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        reporting_weekdays: { type: array, uniqueItems: true, description: 'Jours où un rapport est attendu, 1 = lundi. Vide : aucun.', items: { type: integer, minimum: 1, maximum: 7 } }
+        starts_on: { type: string, format: date }
+        ends_on: { type: [string, 'null'], format: date }
+    Assignment:
+      type: object
+      required: [department, reporting_weekdays, starts_on]
+      properties:
+        department: { $ref: '#/components/schemas/Ref' }
+        team: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        zone: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        reporting_weekdays: { type: array, items: { type: integer, minimum: 1, maximum: 7 } }
+        starts_on: { type: string, format: date }
+        ends_on: { type: [string, 'null'], format: date }
+    UserPatch:
+      type: object
+      minProperties: 1
+      properties:
+        first_name: { type: string, minLength: 1, maxLength: 80 }
+        middle_name: { type: [string, 'null'], maxLength: 80 }
+        last_name: { type: string, minLength: 1, maxLength: 80 }
+        phone: { type: [string, 'null'], maxLength: 30 }
+        employee_number: { type: [string, 'null'], maxLength: 50 }
+        job_title: { type: [string, 'null'], maxLength: 150 }
+        is_active: { type: boolean }
+    UserInput:
+      allOf:
+        - $ref: '#/components/schemas/UserPatch'
+        - type: object
+          required: [email, first_name, last_name, assignment, roles]
+          properties:
+            email: { type: string, format: email, maxLength: 190 }
+            organization_id: { $ref: '#/components/schemas/Id' }
+            assignment: { $ref: '#/components/schemas/AssignmentInput' }
+            roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/RoleAssignment' } }
+    User:
+      type: object
+      required: [id, email, first_name, last_name, is_active, invitation_pending, roles]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        email: { type: string, format: email }
+        first_name: { type: string }
+        middle_name: { type: [string, 'null'] }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        employee_number: { type: [string, 'null'] }
+        job_title: { type: [string, 'null'] }
+        is_active: { type: boolean }
+        invitation_pending: { type: boolean }
+        last_seen_at: { type: [string, 'null'], format: date-time }
+        organization: { $ref: '#/components/schemas/Ref' }
+        assignment: { oneOf: [ { $ref: '#/components/schemas/Assignment' }, { type: 'null' } ] }
+        roles: { type: array, items: { $ref: '#/components/schemas/RoleAssignment' } }
+    RoleAssignment:
+      type: object
+      required: [role]
+      description: 'Sans service ni équipe, le rôle porte sur toute l''organisation'
+      properties:
+        role: { $ref: '#/components/schemas/RoleCode' }
+        department_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        team_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+    RoleAssignments: { type: object, required: [roles], properties: { roles: { type: array, items: { $ref: '#/components/schemas/RoleAssignment' } } } }
+    Role: { type: object, required: [code, name, permissions], properties: { code: { $ref: '#/components/schemas/RoleCode' }, name: { type: string }, permissions: { type: array, items: { type: string } } } }
+    ReportTemplateInput:
+      type: object
+      required: [name, sections]
+      properties:
+        name: { type: string, maxLength: 150 }
+        sections:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [section_key, label_fr, label_en, is_required]
+            properties:
+              section_key: { type: string, maxLength: 50 }
+              label_fr: { type: string, maxLength: 150 }
+              label_en: { type: string, maxLength: 150 }
+              is_required: { type: boolean }
+    ReportTemplate:
+      allOf: [ { $ref: '#/components/schemas/ReportTemplateInput' }, { type: object, required: [id, version], properties: { id: { $ref: '#/components/schemas/Id' }, version: { type: integer } } } ]
+    ReviewWorkflowInput:
+      type: object
+      required: [name, steps]
+      properties:
+        name: { type: string, maxLength: 150 }
+        department_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        team_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        is_active: { type: boolean, default: true }
+        steps:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [approver_type]
+            properties:
+              approver_type: { type: string, enum: [team_leader, department_manager, role, user] }
+              role: { $ref: '#/components/schemas/RoleCode' }
+              user_id: { $ref: '#/components/schemas/Id' }
+    ReviewWorkflow:
+      allOf: [ { $ref: '#/components/schemas/ReviewWorkflowInput' }, { type: object, required: [id], properties: { id: { $ref: '#/components/schemas/Id' } } } ]
+    AuditLog:
+      type: object
+      required: [action, created_at]
+      properties:
+        action: { type: string, examples: [partner_report.viewed] }
+        user: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+        entity_type: { type: [string, 'null'] }
+        entity_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        old_values: { type: [object, 'null'] }
+        new_values: { type: [object, 'null'] }
+        ip_address: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
