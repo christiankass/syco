@@ -3,7 +3,7 @@
 | Document | Contenu |
 |---|---|
 | [diagrammes.md](diagrammes.md) | Diagrammes UML : cas d'utilisation, classes, états, séquences, activité, déploiement |
-| [decisions.md](decisions.md) | Choix techniques et points à confirmer |
+| [decisions.md](decisions.md) | Décisions du maître d'ouvrage et choix techniques |
 | [`database/01_schema.sql`](../../database/01_schema.sql) | Modèle de données PostgreSQL commenté (32 tables) |
 | [`database/02_reference_data.sql`](../../database/02_reference_data.sql) | Permissions, rôles et modèle de rapport du cahier des charges |
 | [Maquettes](https://claude.ai/artifact/P5UJG98wNWZei9K8AXnUwB) | 26 écrans mobiles et web, style validé le 23 décembre 2026 (accès sur invitation) |

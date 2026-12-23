@@ -75,7 +75,7 @@ paths:
       summary: Se connecter depuis le navigateur
       description: |
         Crée un cookie de session `HttpOnly`, `Secure`, `SameSite=Lax`. Toute écriture suivante doit envoyer
-        l'en-tête `X-XSRF-TOKEN`, obtenu par `GET /sanctum/csrf-cookie`.
+        l'en-tête `X-XSRF-TOKEN`, obtenu par `GET /sanctum/csrf-cookie`. Sans lui, la réponse est 419 `CSRF_MISMATCH`.
       security: []
       requestBody:
         required: true
@@ -90,6 +90,7 @@ paths:
                   - $ref: '#/components/schemas/Me'
                   - $ref: '#/components/schemas/TwoFactorChallenge'
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Invalid' }
         '429': { $ref: '#/components/responses/TooMany' }
     delete:
@@ -206,6 +207,46 @@ paths:
         '204': { description: Mot de passe changé. Les autres appareils sont déconnectés. }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '422': { $ref: '#/components/responses/Invalid' }
+  /me/two-factor:
+    post:
+      tags: [Connexion]
+      operationId: beginTwoFactor
+      summary: Préparer le second facteur
+      description: |
+        Donne un secret à lire dans une application comme Google Authenticator. Il ne sert qu'après confirmation, sous 10 minutes.
+        Pour changer de téléphone, le code actuel est aussi demandé. En cas de perte, un administrateur retire le second facteur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password]
+              properties:
+                current_password: { type: string }
+                code: { type: string, pattern: '^[0-9]{6}$', description: Obligatoire si le second facteur est déjà actif }
+      responses:
+        '200':
+          description: Secret à enregistrer
+          content:
+            application/json:
+              schema: { type: object, required: [secret, otpauth_url], properties: { secret: { type: string }, otpauth_url: { type: string, description: À afficher en QR code } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
+  /me/two-factor/confirm:
+    post:
+      tags: [Connexion]
+      operationId: confirmTwoFactor
+      summary: Activer le second facteur
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code], properties: { code: { type: string, pattern: '^[0-9]{6}$' } } } } }
+      responses:
+        '200': { description: Second facteur actif, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/TooMany' }
   /me/active-organization:
     put:
       tags: [Connexion]
@@ -246,6 +287,7 @@ paths:
                             user_agent: { type: [string, 'null'] }
                             created_at: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /me/devices:
     get:
       tags: [Connexion]
@@ -619,6 +661,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Person' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /conversations:
     get:
       tags: [Messagerie]
@@ -635,6 +678,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Conversation' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Messagerie]
       operationId: createConversation
@@ -810,6 +854,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data, unread_count], properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } }, unread_count: { type: integer } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /notifications/read:
     post:
       tags: [Notifications]
@@ -907,6 +952,7 @@ paths:
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Person' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /exports:
     post:
       tags: [Pilotage]
@@ -963,6 +1009,7 @@ paths:
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Organization' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Administration]
       operationId: createOrganization
@@ -1046,6 +1093,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Partnership' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Administration]
       operationId: createPartnership
@@ -1098,6 +1146,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Department' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Administration]
       operationId: createDepartment
@@ -1148,6 +1197,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Team' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Administration]
       operationId: createTeam
@@ -1198,6 +1248,7 @@ paths:
                   - $ref: '#/components/schemas/Page'
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Zone' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /users:
     get:
       tags: [Administration]
@@ -1222,11 +1273,15 @@ paths:
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/User' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Administration]
       operationId: createUser
       summary: Créer un compte et envoyer l'invitation
-      description: La personne choisit son mot de passe avec le lien reçu.
+      description: |
+        La personne choisit son mot de passe avec le lien reçu, valable 7 jours.
+        Le COUSP peut créer un compte chez un partenaire avec `organization_id`, par exemple son premier administrateur.
+        Sans `assignment`, aucun rapport n'est attendu. Si l'adresse a déjà un compte, seul le COUSP peut le rattacher à une autre organisation.
       x-permission: users.manage
       requestBody:
         required: true
@@ -1264,6 +1319,19 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Invalid' }
+  /users/{user_id}/two-factor:
+    parameters: [ { $ref: '#/components/parameters/UserId' } ]
+    delete:
+      tags: [Administration]
+      operationId: resetUserTwoFactor
+      summary: Retirer le second facteur d'une personne qui a perdu son téléphone
+      description: Ses appareils sont déconnectés. L'action est inscrite au journal d'audit.
+      x-permission: users.manage
+      responses:
+        '204': { description: Second facteur retiré }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /users/{user_id}/roles:
     parameters: [ { $ref: '#/components/parameters/UserId' } ]
     put:
@@ -1318,6 +1386,7 @@ paths:
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/Role' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /report-templates:
     get:
       tags: [Administration]
@@ -1360,6 +1429,7 @@ paths:
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/ReviewWorkflow' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
     post:
       tags: [Administration]
       operationId: createWorkflow
@@ -1417,6 +1487,7 @@ paths:
                   - { type: object, required: [data], properties: { data: { type: array, items: { $ref: '#/components/schemas/AuditLog' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
 
 components:
   securitySchemes:
@@ -1450,9 +1521,9 @@ components:
 
   responses:
     Unauthenticated: { description: '`UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED` ou `DEVICE_REVOKED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-    Forbidden: { description: '`FORBIDDEN`, `REPORT_AUTHOR_ONLY` ou `REPORT_SELF_REVIEW`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Forbidden: { description: '`FORBIDDEN`, `TWO_FACTOR_REQUIRED`, `REPORT_AUTHOR_ONLY` ou `REPORT_SELF_REVIEW`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     NotFound: { description: '`NOT_FOUND` : ressource absente ou hors de sa portée', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-    Conflict: { description: '`ALREADY_EXISTS`, `DIRECT_TWO_MEMBERS` ou `PARTNERSHIP_REQUIRED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Conflict: { description: '`ALREADY_EXISTS`, `IN_USE`, `DIRECT_TWO_MEMBERS` ou `PARTNERSHIP_REQUIRED`', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     ReportConflict:
       description: '`REPORT_VERSION_CONFLICT`, `REPORT_DUPLICATE_DATE`, `REPORT_MEDIA_PENDING`, `REPORT_LOCKED`, `REPORT_IMMUTABLE`, `REPORT_TRANSITION` ou `REVIEW_FINAL`'
       content:
@@ -1564,6 +1635,7 @@ components:
         language: { $ref: '#/components/schemas/Language' }
         availability: { $ref: '#/components/schemas/Availability' }
         two_factor_enabled: { type: boolean }
+        two_factor_required: { type: boolean, description: 'Le compte doit activer le second facteur avant toute autre action' }
         active_organization: { $ref: '#/components/schemas/Organization' }
         organizations: { type: array, items: { $ref: '#/components/schemas/Ref' } }
         assignment: { oneOf: [ { $ref: '#/components/schemas/Assignment' }, { type: 'null' } ] }
@@ -1877,7 +1949,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/UserPatch'
         - type: object
-          required: [email, first_name, last_name, assignment, roles]
+          required: [email, first_name, last_name, roles]
           properties:
             email: { type: string, format: email, maxLength: 190 }
             organization_id: { $ref: '#/components/schemas/Id' }

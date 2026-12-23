@@ -1,0 +1,32 @@
+name: Serveur Laravel
+on:
+  pull_request:
+    paths: ['api/**', 'database/**', 'docs/api/openapi.yaml', '.github/workflows/laravel.yml']
+permissions:
+  contents: read
+jobs:
+  laravel:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, redis
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../database/00_roles.sql -c 'CREATE DATABASE syco_test OWNER syco_owner'
+      - run: vendor/bin/pint --test
+      - run: composer analyse
+      - run: composer test
+      - run: composer audit
