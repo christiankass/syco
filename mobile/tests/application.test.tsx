@@ -1,41 +1,15 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { ExpoRoot } from "expo-router";
-import "expo-router/testing-library";
-import { getMockContext } from "expo-router/build/testing-library/mock-config";
-import * as SecureStore from "expo-secure-store";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as OTPAuth from "otpauth";
 import { Alert, Linking } from "react-native";
 import { origin, password, secret, suspend } from "./environment";
+import { clearPhone, elsewhere, fill, files, goOffline, goOnline, network, press, see, signIn, start, vault, wait } from "./helpers";
 
-const { vault } = SecureStore as unknown as { vault: Map<string, string> };
-const wait = { timeout: 4_000 };
-const network = globalThis.fetch;
-
-/** Comme renderRouter, sans la fausse horloge : elle ferait expirer les attentes avant la réponse du vrai serveur. */
-const start = () => render(<ExpoRoot context={getMockContext("./src/app")} location="/" />);
-const see = (text: string | RegExp) => screen.findByText(text, {}, wait);
-const press = async (name: string | RegExp) => fireEvent.press(await screen.findByRole("button", { name }, wait));
-const fill = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label, {}, wait), text);
 const code = (key: string, step = 0) => new OTPAuth.TOTP({ secret: key }).generate({ timestamp: Date.now() + step * 30_000 });
 
-async function signIn(email: string, word = password) {
-  await fill("Adresse électronique", email);
-  await fill("Mot de passe", word);
-  await press("Se connecter");
-}
-
-/** Agit comme un autre appareil du même compte. */
-async function elsewhere(path: string, method: string) {
-  const response = await network(`${origin}/api/v1${path}`, { method, headers: { Accept: "application/json", Authorization: `Bearer ${vault.get("token")}` } });
-  expect(response.ok).toBe(true);
-}
-
-const goOffline = () => { globalThis.fetch = () => Promise.reject(new TypeError("Network request failed")); };
-
-beforeEach(() => vault.clear());
+beforeEach(clearPhone);
 afterEach(async () => {
   await cleanup();
-  globalThis.fetch = network;
+  goOnline();
   jest.restoreAllMocks();
 });
 
@@ -86,10 +60,11 @@ test("un téléphone révoqué à distance perd ses données", async () => {
   await see("Bonjour, Grâce");
   await cleanup();
 
-  await elsewhere(`/me/devices/${vault.get("device")}`, "DELETE");
+  await elsewhere("DELETE", `/me/devices/${vault.get("device")}`);
   await start();
   await see("Ce téléphone a été déconnecté à distance. Ses données ont été effacées.");
   expect([...vault.keys()]).toEqual(["device"]);
+  expect(files.size).toBe(0);
 
   // La personne peut s'y reconnecter
   await signIn("grace@example.org");
@@ -160,6 +135,7 @@ test("la page de sécurité liste les téléphones, et la déconnexion vide le c
   await act(async () => alert.mock.calls[0][2]?.find((button) => button.style === "destructive")?.onPress?.());
   await see("Mot de passe oublié");
   expect([...vault.keys()]).toEqual(["device"]);
+  expect(files.size).toBe(0);
   await waitFor(async () => {
     const response = await network(`${origin}/api/v1/me`, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
     expect(response.status).toBe(401);

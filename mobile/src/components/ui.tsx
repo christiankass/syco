@@ -8,10 +8,10 @@ import { useSession } from "@/lib/session";
 import { colors, type } from "@/lib/theme";
 import { Icon, type IconName } from "./icon";
 
-type ScreenProps = { title: string; subtitle?: string; back?: boolean; action?: ReactNode; onRefresh?: () => Promise<unknown>; children: ReactNode };
+type ScreenProps = { title: string; subtitle?: string; back?: boolean; action?: ReactNode; onRefresh?: () => Promise<unknown>; footer?: ReactNode; children: ReactNode };
 
 /** Écran connecté : en-tête, bandeau hors ligne, contenu défilant. */
-export function Screen({ title, subtitle, back, action, onRefresh, children }: ScreenProps) {
+export function Screen({ title, subtitle, back, action, onRefresh, footer, children }: ScreenProps) {
   const { t } = useI18n();
   const { offline } = useSession();
   const router = useRouter();
@@ -44,6 +44,7 @@ export function Screen({ title, subtitle, back, action, onRefresh, children }: S
       )}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.canvas}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={pull}>{children}</ScrollView>
+        {footer && <SafeAreaView edges={["bottom"]} style={styles.footer}>{footer}</SafeAreaView>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -80,8 +81,8 @@ export function Button({ label, onPress, variant = "secondary", pending, accessi
   );
 }
 
-export function Notice({ tone, children }: { tone: "ok" | "bad" | "info"; children: string }) {
-  const [background, color] = { ok: [colors.okTint, colors.ok], bad: [colors.badTint, colors.bad], info: [colors.brandTint, colors.brandDark] }[tone];
+export function Notice({ tone, children }: { tone: "ok" | "bad" | "info" | "warn"; children: string }) {
+  const [background, color] = { ok: [colors.okTint, colors.ok], bad: [colors.badTint, colors.bad], info: [colors.brandTint, colors.brandDark], warn: [colors.warnTint, colors.warn] }[tone];
   return (
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: background }]}>
       <Icon name={tone === "ok" ? "check" : "warning"} size={20} color={color} />
@@ -90,8 +91,14 @@ export function Notice({ tone, children }: { tone: "ok" | "bad" | "info"; childr
   );
 }
 
-export function Badge({ tone, children }: { tone: "ok" | "bad" | "neutral"; children: string }) {
-  const [background, color, icon] = { ok: [colors.okTint, colors.ok, "check"], bad: [colors.badTint, colors.bad, "cross"], neutral: [colors.line, colors.body, "clock"] }[tone] as [string, string, IconName];
+export type Tone = "ok" | "bad" | "warn" | "info" | "neutral";
+const tones: Record<Tone, [string, string, IconName]> = {
+  ok: [colors.okTint, colors.ok, "check"], bad: [colors.badTint, colors.bad, "cross"], warn: [colors.warnTint, colors.warn, "clock"],
+  info: [colors.brandTint, colors.brandDark, "clock"], neutral: [colors.line, colors.body, "clock"],
+};
+
+export function Badge({ tone, icon = tones[tone][2], children }: { tone: Tone; icon?: IconName; children: string }) {
+  const [background, color] = tones[tone];
   return (
     <View style={[styles.badge, { backgroundColor: background }]}>
       <Icon name={icon} size={12} color={color} />
@@ -128,7 +135,32 @@ export function Fields({ problem, children }: { problem: unknown; children: Reac
   );
 }
 
-export function Field({ name, label, hint, secureTextEntry, ...input }: { name: string; label: string; hint?: string } & TextInputProps) {
+/** Ligne d'une liste, qui ouvre un écran. */
+export function Row({ title, subtitle, aside, onPress, selected }: { title: string; subtitle?: string; aside?: ReactNode; onPress: () => void; selected?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.dim]}>
+      <View style={styles.fill}>
+        <Text style={type.strong}>{title}</Text>
+        {subtitle ? <Text style={type.small}>{subtitle}</Text> : null}
+      </View>
+      {aside}
+    </Pressable>
+  );
+}
+
+/** Carte faite de lignes séparées par un trait. */
+export function List({ title, children }: { title?: string; children: ReactNode[] }) {
+  return (
+    <View style={styles.list}>
+      {title && <Text accessibilityRole="header" style={type.heading}>{title}</Text>}
+      <View style={[styles.card, styles.rows]}>
+        {children.map((child, index) => <View key={index} style={index > 0 && styles.separated}>{child}</View>)}
+      </View>
+    </View>
+  );
+}
+
+export function Field({ name, label, hint, secureTextEntry, multiline, ...input }: { name: string; label: string; hint?: string } & TextInputProps) {
   const { t } = useI18n();
   const error = useContext(FieldErrors)[name]?.[0];
   const [focused, setFocused] = useState(false);
@@ -136,9 +168,9 @@ export function Field({ name, label, hint, secureTextEntry, ...input }: { name: 
   return (
     <View style={styles.field}>
       <Text style={type.strong}>{label}</Text>
-      <TextInput {...input} secureTextEntry={secureTextEntry && !visible} accessibilityLabel={label} accessibilityHint={error ?? hint}
+      <TextInput {...input} multiline={multiline} secureTextEntry={secureTextEntry && !visible} accessibilityLabel={label} accessibilityHint={error ?? hint}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} placeholderTextColor={colors.muted}
-        style={[type.body, styles.input, focused && styles.focused, error ? styles.invalid : null]} />
+        style={[type.body, styles.input, multiline && styles.area, focused && styles.focused, error ? styles.invalid : null]} />
       {secureTextEntry && (
         <Pressable accessibilityRole="button" onPress={() => setVisible(!visible)} style={styles.reveal}>
           <Text style={[type.small, { color: colors.brand }]}>{t(visible ? "login.hide" : "login.show")}</Text>
@@ -162,6 +194,7 @@ export const styles = StyleSheet.create({
   offline: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.warnTint },
   offlineText: { flex: 1, color: colors.warn, fontFamily: type.strong.fontFamily },
   canvas: { flex: 1, backgroundColor: colors.canvas },
+  footer: { padding: 16, gap: 8, backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.line },
   content: { padding: 16, gap: 16, paddingBottom: 40, width: "100%", maxWidth: 640, alignSelf: "center" },
   card: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line, borderRadius: 16, padding: 16, gap: 12 },
   button: { minHeight: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", borderRadius: 8, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
@@ -174,6 +207,11 @@ export const styles = StyleSheet.create({
   badge: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   field: { gap: 6 },
   input: { minHeight: 48, borderWidth: 1, borderColor: colors.edge, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.white },
+  area: { minHeight: 200, textAlignVertical: "top" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 10 },
+  list: { gap: 8 },
+  rows: { paddingVertical: 0, gap: 0 },
+  separated: { borderTopWidth: 1, borderColor: colors.line },
   focused: { borderColor: colors.brand, borderWidth: 2, paddingHorizontal: 11, paddingVertical: 9 },
   invalid: { borderColor: colors.bad },
   reveal: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },

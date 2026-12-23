@@ -38,6 +38,12 @@
         }
       ],
       [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#0A58CA",

@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from "react-native";
 import { ApiProblem, request, type Me, type SignInResult } from "./api";
 import { I18nProvider, phoneLocale } from "./i18n";
+import { eraseDatabase } from "./database";
 import { clearSession, deviceId, loadSession, saveSession } from "./vault";
 
 export type Ended = "expired" | "revoked" | "suspended";
-type Send = <T = void>(method: Parameters<typeof request>[0], path: string, body?: object) => Promise<T>;
+type Send = <T = void>(method: Parameters<typeof request>[0], path: string, body?: object, headers?: Record<string, string>) => Promise<T>;
 
 type Session = {
   me: Me | null;
@@ -42,13 +43,15 @@ export function SessionProvider({ onReady, children }: { onReady?: () => void; c
   const close = useCallback(async (ended: Ended | null) => {
     token.current = null;
     await clearSession();
+    // Session expirée ou compte suspendu : les rapports non envoyés attendent la prochaine connexion
+    if (ended === null || ended === "revoked") await eraseDatabase();
     setState({ ready: true, me: null, ended });
   }, []);
 
-  const send: Send = useCallback(async (method, path, body) => {
+  const send: Send = useCallback(async (method, path, body, headers) => {
     const used = token.current;
     try {
-      const data = await request(method, path, { token: used, body });
+      const data = await request(method, path, { token: used, body, headers });
       setOffline(false);
       return data as never;
     } catch (problem) {

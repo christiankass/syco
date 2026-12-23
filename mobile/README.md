@@ -1,6 +1,6 @@
 # Application mobile SYCO
 
-Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne. En français et en anglais.
+Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne. En français et en anglais.
 
 ## Lancer
 
@@ -30,7 +30,15 @@ psql -U postgres -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
 
 - Les types de l'API sont ceux du site (`web/lib/api-types.ts`), tirés du contrat. Les importer avec `import type` seulement.
 - Un appel authentifié passe par `send()` de `useSession()` : il suit l'état du réseau et ferme une session refusée.
-- `DEVICE_REVOKED` efface toutes les données locales. `UNAUTHENTICATED` demande de se reconnecter, sans effacer les rapports en attente d'envoi (à venir).
+- `DEVICE_REVOKED` efface toutes les données locales. `UNAUTHENTICATED` demande de se reconnecter, sans effacer les rapports en attente d'envoi.
 - Le jeton et le profil sont dans le coffre du téléphone (`src/lib/vault.ts`), jamais ailleurs.
 - Tout texte affiché est dans `src/messages/fr.ts` et `src/messages/en.ts`.
 - `android/` et `ios/` sont produits par `npx expo prebuild` : les réglages natifs vont dans `app.json`.
+
+## Rapports hors ligne
+
+- `src/lib/report-store.ts` garde les rapports en mémoire et écrit chaque changement dans une base SQLite chiffrée (`src/lib/database.ts`), dont la clé est dans le coffre.
+- Une synchronisation envoie d'abord ce qui attend, puis lit les changements du serveur. La demande est enregistrée avec sa clé avant de partir : sans réponse, la même repart, donc jamais de doublon.
+- Un refus qui demande un choix (conflit de version, rapport déjà soumis, second rapport du jour) bloque ce rapport seulement, jusqu'à la décision de la personne.
+- L'envoi se fait tant que l'application est ouverte. L'envoi en arrière-plan reste à faire.
+- Dans les essais, le SQLite de Node remplace celui du téléphone, sans chiffrement.
