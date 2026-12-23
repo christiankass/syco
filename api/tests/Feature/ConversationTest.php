@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Conversations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -230,5 +231,86 @@ class ConversationTest extends TestCase
         $device = $this->as('grace', 'GET', '/me/devices')->json('data.0.id') ?? $this->as('grace', 'GET', '/me/devices')->json('0.id');
         $this->as('grace', 'DELETE', "/me/devices/$device")->assertNoContent();
         Queue::assertPushed(CloseConnections::class);
+    }
+
+    // ── Notifications
+
+    /** @return list<array<string, mixed>> */
+    private function inbox(string $name): array
+    {
+        return $this->as($name, 'GET', '/notifications?unread=true')->assertOk()->json('data');
+    }
+
+    public function test_notifications_de_messages(): void
+    {
+        $group = $this->group('joel', ['grace', 'alice'])->json('id');
+        $this->say('joel', $group, 'Texte confidentiel')->assertCreated();
+        $this->say('joel', $group, 'Suite')->assertCreated();
+        $this->assertCount(1, $this->inbox('grace'));   // une seule par conversation
+        $this->assertSame([], $this->inbox('joel'));
+        $this->assertSame(['Nouveau message', 'Joel Essai, Réponse rapide', $group], [$this->inbox('grace')[0]['title'], $this->inbox('grace')[0]['body'], $this->inbox('grace')[0]['entity_id']]);
+        $this->assertStringNotContainsString('confidentiel', DB::connection('owner')->table('notifications')->pluck('data')->implode(''));
+
+        $this->as('grace', 'PUT', "/conversations/$group/receipts", ['last_delivered_seq' => 2, 'last_read_seq' => 2])->assertNoContent();
+        $this->assertSame([], $this->inbox('grace'));
+        $this->assertCount(1, $this->inbox('alice'));
+
+        $this->as('grace', 'PUT', "/conversations/$group/mute", ['muted_until' => now()->addDay()->toIso8601ZuluString()])->assertSuccessful();
+        $this->say('joel', $group, 'En sourdine')->assertCreated();
+        $this->assertSame([], $this->inbox('grace'));
+        $this->say('joel', $group, 'Vite', ['priority' => 'urgent'])->assertCreated();
+        $this->say('joel', $group, 'Merci')->assertCreated();
+        $this->assertSame(['Message urgent', 'urgent'], [$this->inbox('grace')[0]['title'], $this->inbox('grace')[0]['priority']]);
+        $this->assertSame('urgent', $this->inbox('alice')[0]['priority']);   // la notification déjà là monte de niveau
+    }
+
+    public function test_alerter_les_telephones(): void
+    {
+        openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]), $rsa);
+        openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']), $ec);
+        file_put_contents($google = (string) tempnam(sys_get_temp_dir(), 'fcm'), json_encode(['project_id' => 'essai', 'client_email' => 'serveur@example.org', 'private_key' => $rsa]));
+        file_put_contents($apple = (string) tempnam(sys_get_temp_dir(), 'apns'), $ec);
+        config(['syco.push' => ['firebase_credentials' => $google, 'apns' => ['key' => $apple, 'key_id' => 'CLE', 'team_id' => 'EQUIPE', 'topic' => 'cd.cousp.syco', 'host' => 'api.push.apple.com']]]);
+        $gone = false;
+        Http::preventStrayRequests();
+        Http::fake(['oauth2.googleapis.com/*' => Http::response(['access_token' => 'acces']), 'api.push.apple.com/*' => Http::response(),
+            'fcm.googleapis.com/*' => function () use (&$gone) {
+                return $gone ? Http::response(['error' => ['status' => 'NOT_FOUND', 'details' => [['errorCode' => 'UNREGISTERED']]]], 404) : Http::response(['name' => 'ok']);
+            }]);
+        $owner = DB::connection('owner');
+        $device = fn (string $name) => $owner->table('devices')->where('user_id', $this->people[$name]->id);
+        $this->tokenFor($this->people['grace'], $this->cousp);   // second téléphone
+        [$android, $iphone] = $device('grace')->pluck('id')->all();
+        $device('grace')->where('id', $iphone)->update(['platform' => 'ios']);
+        $this->as('grace', 'PUT', "/me/devices/$android", ['push_token' => 'jeton-android'])->assertOk();
+        $this->as('grace', 'PUT', "/me/devices/$iphone", ['push_token' => 'jeton-iphone'])->assertOk();
+
+        $id = $this->direct('joel', 'grace');
+        $this->say('joel', $id, 'Texte confidentiel', ['priority' => 'urgent'])->assertCreated();
+        $sent = fn (string $host) => Http::recorded(fn ($r) => str_contains($r->url(), $host))->map(fn ($pair) => $pair[0])->values();
+        $this->assertCount(1, $sent('fcm.googleapis.com'));
+        $message = $sent('fcm.googleapis.com')[0]->data()['message'];
+        $this->assertSame(['jeton-android', 'Message urgent', 'urgent', $id], [$message['token'], $message['android']['notification']['title'], $message['android']['notification']['channel_id'], $message['android']['notification']['tag']]);
+        $this->assertSame('jeton-iphone', basename($sent('api.push.apple.com')[0]->url()));
+        $this->assertSame('Message urgent', $sent('api.push.apple.com')[0]->data()['aps']['alert']['title']);
+        Http::recorded()->each(function ($pair) {
+            foreach (['confidentiel', 'Joel', 'Essai'] as $private) {
+                $this->assertStringNotContainsString($private, $pair[0]->body());
+            }
+        });
+
+        $this->say('joel', $id, 'Suite')->assertCreated();
+        $this->assertCount(1, $sent('fcm.googleapis.com'));   // moins de deux minutes après
+
+        $this->as('grace', 'DELETE', "/me/devices/$iphone")->assertNoContent();
+        $gone = true;
+        $this->say('joel', $id, 'Encore', ['priority' => 'urgent'])->assertCreated();
+        $this->assertCount(1, $sent('api.push.apple.com'));
+        $this->assertNull($device('grace')->where('id', $android)->value('push_token'));   // jeton mort oublié
+
+        // Même jeton après une réinstallation, ou avec un autre compte
+        $this->as('grace', 'PUT', "/me/devices/$android", ['push_token' => 'jeton-android'])->assertOk();
+        $this->as('joel', 'PUT', '/me/devices/'.$device('joel')->value('id'), ['push_token' => 'jeton-android'])->assertOk();
+        $this->assertNull($device('grace')->where('id', $android)->value('push_token'));
     }
 }

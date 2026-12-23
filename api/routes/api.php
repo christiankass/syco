@@ -7,6 +7,7 @@ use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PartnershipController;
 use App\Http\Controllers\RealtimeController;
@@ -132,6 +133,12 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'context'])->group(function (
             Route::put('/conversations/{id}/mute', 'mute');
         });
         Route::post('/broadcasting/auth', [RealtimeController::class, 'authorizeChannel']);
+
+        Route::controller(NotificationController::class)->group(function () {
+            Route::get('/notifications', 'index');
+            Route::post('/notifications/read', 'markRead');
+            Route::post('/alerts', 'publish')->middleware('permission:alerts.publish');
+        });
 
         Route::get('/sync/bootstrap', [SyncController::class, 'bootstrap']);
         Route::get('/sync/changes', [SyncController::class, 'changes']);

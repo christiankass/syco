@@ -27,7 +27,7 @@ class Conversations
           AND ((p.coordinator_organization_id = %1$s AND p.partner_organization_id = %2$s) OR (p.partner_organization_id = %1$s AND p.coordinator_organization_id = %2$s)))
         SQL;
 
-    public function __construct(private readonly AccessContext $context) {}
+    public function __construct(private readonly AccessContext $context, private readonly Notifications $notifications) {}
 
     // ── Annuaire
 
@@ -313,6 +313,7 @@ class Conversations
         $message = $known() ?? throw new ApiException(409, 'ALREADY_EXISTS');
         DB::table('conversation_members')->where('conversation_id', $id)->where('user_id', $this->context->user->id)->update(['last_delivered_seq' => $message['seq'], 'last_read_seq' => $message['seq']]);
         Signal::dispatch($this->audience($id), 'message.created', ['conversation_id' => $id, 'seq' => $message['seq']]);
+        $this->notifications->message($messageId);
 
         return [$message, true];
     }
@@ -328,6 +329,9 @@ class Conversations
             return;
         }
         $mine->update(['last_delivered_seq' => $delivered, 'last_read_seq' => $read]);
+        if ($read === $last) {
+            $this->notifications->markSeen($id);
+        }
         $people = $this->audience($id);
         Signal::dispatch(count($people) <= self::LIVE_RECEIPTS ? $people : [[$this->context->user->id, $this->context->organization->id]], 'receipts.updated',
             ['conversation_id' => $id, 'user_id' => $this->context->user->id, 'last_delivered_seq' => $delivered, 'last_read_seq' => $read]);

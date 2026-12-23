@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Notifications;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -376,5 +377,111 @@ class ReportTest extends TestCase
         Carbon::setTestNow(now()->addDays(31));
         $this->owner('personal_access_tokens')->update(['expires_at' => now()->addDays(60)]);
         $this->api('GET', '/sync/changes?cursor='.urlencode($cursor), token: $this->agentToken)->assertStatus(410)->assertJsonPath('code', 'SYNC_CURSOR_EXPIRED');
+    }
+
+    // ── Notifications
+
+    /** @return list<string> */
+    private function inbox(string $token): array
+    {
+        return array_map(fn ($n) => $n['title'].' : '.$n['body'], $this->api('GET', '/notifications?unread=true', token: $token)->assertOk()->json('data'));
+    }
+
+    public function test_notifications_du_circuit(): void
+    {
+        $day = Carbon::parse(self::DAY)->locale('fr')->isoFormat('D MMMM');
+        $id = $this->submitted();
+        $this->assertSame(["Rapport à valider : Grâce N., rapport du $day"], $this->inbox($this->leaderToken));
+        $this->assertSame([], $this->inbox($this->agentToken));
+        $this->assertSame([], $this->inbox($this->managerToken));   // seule la personne désignée est prévenue
+
+        $this->api('POST', '/notifications/read', ['entity_id' => $id], $this->agentToken)->assertNoContent();
+        $this->assertCount(1, $this->inbox($this->leaderToken));    // chacun ne ferme que les siennes
+        $this->api('POST', '/notifications/read', ['entity_id' => $id], $this->leaderToken)->assertNoContent();
+        $this->assertSame([], $this->inbox($this->leaderToken));
+
+        $this->review($id, 'return', 2, $this->leaderToken, ['comment' => 'Précisez les activités'])->assertOk();
+        $this->assertSame(["Rapport à corriger : Rapport du $day"], $this->inbox($this->agentToken));
+        $this->assertStringNotContainsString('Précisez', (string) $this->owner('notifications')->pluck('data')->implode(''));
+        $this->api('POST', '/notifications/read', ['all' => true], $this->agentToken)->assertNoContent();
+        $this->assertSame(0, $this->api('GET', '/notifications', token: $this->agentToken)->assertJsonCount(1, 'data')->json('unread_count'));
+        $this->api('POST', '/notifications/read', [], $this->agentToken)->assertStatus(422);
+
+        // Le chef devient indisponible : le responsable est prévenu à sa place
+        $this->owner('users')->where('id', $this->leader->id)->update(['availability' => 'unavailable']);
+        $this->send('POST', "/reports/$id/submit", ['version' => 3], $this->agentToken)->assertOk();
+        $this->assertCount(1, $this->inbox($this->managerToken));
+        $this->review($id, 'approve', 4, $this->managerToken)->assertOk();
+        $this->assertSame(["Rapport validé : Rapport du $day"], $this->inbox($this->agentToken));
+    }
+
+    public function test_rappels(): void
+    {
+        $clock = fn (int $minutes) => (string) DB::connection('owner')->scalar("SELECT to_char((now() AT TIME ZONE 'Africa/Kinshasa') + ? * interval '1 minute', 'HH24:MI')", [$minutes]);
+        $late = $clock(0) < '03:10' || $clock(0) > '23:50';
+        $late && $this->markTestSkipped('Trop près de minuit');
+        $other = $this->user($this->cousp, ['field_agent']);
+        $this->assign($other, $this->cousp, $this->service, $this->team);
+        $this->owner('user_assignments')->update(['reporting_weekdays' => '{1,2,3,4,5,6,7}']);
+        $this->submitted(extra: ['report_date' => $this->cousp->today()]);
+        $otherToken = $this->tokenFor($other, $this->cousp);
+        $remind = function (array $settings) {
+            $this->owner('organizations')->where('id', $this->cousp->id)->update(['settings' => json_encode($settings)]);
+            DB::setDefaultConnection('owner');   // comme le compte des tâches
+            DB::statement('SET row_security = off');
+            app(Notifications::class)->remind();
+            DB::setDefaultConnection('app');
+        };
+        $this->api('POST', '/notifications/read', ['all' => true], $this->leaderToken);
+
+        $remind(['reminder_time' => $clock(5), 'report_deadline' => $clock(9)]);
+        $this->assertSame([], $this->inbox($otherToken));
+        $remind(['reminder_time' => $clock(-180), 'report_deadline' => $clock(9)]);   // rappel manqué depuis trop longtemps
+        $this->assertSame([], $this->inbox($otherToken));
+        foreach ([1, 2] as $again) {
+            $remind(['reminder_time' => $clock(-5), 'report_deadline' => $clock(9)]);
+            $this->assertSame(['Rapport du jour à transmettre : À transmettre avant '.str_replace(':', ' h ', $clock(9))], $this->inbox($otherToken));
+            $this->assertSame([], $this->inbox($this->agentToken));   // déjà transmis
+        }
+        $this->api('POST', '/notifications/read', ['all' => true], $this->leaderToken);
+        foreach ([1, 2] as $again) {
+            $remind(['reminder_time' => $clock(-9), 'report_deadline' => $clock(-5)]);
+            $inbox = $this->inbox($this->leaderToken);
+            $this->assertCount(1, $inbox);
+            $this->assertStringStartsWith('Rapports non transmis : 1 agent, équipe Surveillance 2', $inbox[0]);
+        }
+    }
+
+    public function test_diffuser_une_alerte(): void
+    {
+        $agreement = ['id' => (string) Str::uuid(), 'coordinator_organization_id' => $this->cousp->id, 'partner_organization_id' => $this->partner->id, 'allow_messaging' => true, 'starts_on' => '2026-01-01'];
+        $this->owner('partnerships')->insert($agreement);
+        $nord = (string) Str::uuid();
+        $goma = (string) Str::uuid();
+        $this->owner('geographic_zones')->insert(['id' => $nord, 'zone_type' => 'province', 'code' => 'NK', 'name' => 'Nord-Kivu']);
+        $this->owner('geographic_zones')->insert(['id' => $goma, 'zone_type' => 'health_zone', 'code' => 'GOM', 'name' => 'Goma', 'parent_id' => $nord]);
+        $partner = $this->user($this->partner, ['field_agent']);
+        $this->assign($partner, $this->partner, $this->department($this->partner, 'Terrain'));
+        $this->owner('user_assignments')->whereIn('user_id', [$partner->id, $this->agent->id])->update(['zone_id' => $goma]);
+        $partnerToken = $this->tokenFor($partner, $this->partner);
+        $token = $this->tokenFor($this->user($this->cousp, ['coordinator']), $this->cousp);
+        $publish = fn (array $audience, string $by) => $this->api('POST', '/alerts', ['type' => 'alert.operational', 'priority' => 'critical', 'title' => 'Route coupée', 'body' => "Passez par le nord.\nMerci.", 'audience' => $audience], $by);
+        $both = [$this->cousp->id, $this->partner->id];
+
+        $publish(['team_ids' => [$this->team]], $this->leaderToken)->assertForbidden();
+        $publish(['organization_ids' => $both], $token)->assertStatus(202)->assertJsonPath('recipients', 4);
+        $publish(['organization_ids' => $both, 'zone_ids' => [$nord]], $token)->assertJsonPath('recipients', 2);
+        $publish(['department_ids' => [$this->direction]], $token)->assertJsonPath('recipients', 2);
+        $publish(['department_ids' => [$this->direction], 'zone_ids' => [$nord]], $token)->assertJsonPath('recipients', 1);
+        $this->api('GET', '/notifications?category=alerts', token: $partnerToken)->assertJsonCount(2, 'data')->assertJsonPath('data.0.title', 'Route coupée')
+            ->assertJsonPath('data.0.priority', 'critical')->assertJsonPath('data.0.sender', 'Grâce N., Organisation COUSP');
+        $this->api('GET', '/notifications?category=reports', token: $partnerToken)->assertJsonCount(0, 'data')->assertJsonPath('unread_count', 2);
+        $this->assertSame(4, $this->audited('alert.published'));
+
+        $this->owner('partnerships')->update(['ends_on' => '2026-02-01']);
+        $publish(['organization_ids' => [$this->partner->id]], $token)->assertStatus(422);
+        $publish(['team_ids' => [(string) Str::uuid()]], $token)->assertStatus(422);
+        $cursor = $this->api('GET', '/sync/bootstrap', token: $this->agentToken)->json('cursor');
+        $this->api('GET', '/sync/changes?cursor='.urlencode($cursor), token: $this->agentToken)->assertOk()->assertJsonCount(4, 'notifications');
     }
 }
