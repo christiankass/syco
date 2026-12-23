@@ -2,7 +2,7 @@
 
 Serveur Laravel 13. Il suit le contrat [docs/api/openapi.yaml](../docs/api/openapi.yaml) et utilise le schéma [database/](../database/01_schema.sql).
 
-Déjà en place : connexion mobile et web, second facteur, appareils, organisations, accords, services, équipes, comptes, rôles, journal d'audit, rapports journaliers, validation, modèle de rapport, circuits, synchronisation, pièces jointes et messagerie en temps réel. Restent : notifications, tableaux de bord et exports.
+Déjà en place : connexion mobile et web, second facteur, appareils, organisations, accords, services, équipes, comptes, rôles, journal d'audit, rapports journaliers, validation, modèle de rapport, circuits, synchronisation, pièces jointes, messagerie en temps réel et notifications. Restent : tableaux de bord et exports.
 
 ## Installer
 
@@ -18,6 +18,7 @@ php artisan syco:install admin@exemple.cd Prénom Nom       # crée le COUSP et 
 php artisan serve
 php artisan queue:work                                     # envoie les e-mails et les signaux, contrôle les pièces jointes
 php artisan reverb:start                                   # temps réel, sur le port 8080
+php artisan schedule:work                                  # rappels de rapport, nettoyage
 ```
 
 Avec `MAIL_MAILER=log`, les e-mails sont écrits dans `storage/logs/laravel.log`.
@@ -44,6 +45,7 @@ Les tests se connectent avec `syco_app`, comme le serveur web. Chaque réponse e
 - Une écriture envoyée par le téléphone porte le middleware `sync:` : sa première réponse est gardée 30 jours et renvoyée telle quelle.
 - Un fichier reçu reste dans le dossier d'arrivée jusqu'à son contrôle (`VerifyMedia`). Lire un fichier passe par `MediaFiles::find()`, qui suit les droits du rapport ou de la conversation.
 - La base ne montre à chacun que ses conversations. Les écritures passent par `Conversations`, qui prévient les membres avec `Signal`. Un signal ne contient jamais le texte d'un message.
+- Une notification passe par `Notifications` : elle est écrite en base, signalée aux écrans ouverts, puis envoyée aux téléphones par `SendPush`. Son texte se compose à la lecture, dans la langue de la personne. `Push` n'envoie à Google et Apple que le type et le niveau, jamais un nom ni un contenu.
 - Retirer un accès (jeton, compte, mot de passe) appelle `Realtime::disconnect()` : une connexion temps réel ouverte ne revérifie pas les droits seule.
 - Toute action d'administration est inscrite au journal avec `Audit`.
 - Les erreurs SQL sont journalisées sans leurs valeurs, qui peuvent contenir des données personnelles.

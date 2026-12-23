@@ -22,6 +22,7 @@ export type Conversation = Schemas["Conversation"];
 export type ConversationMember = Schemas["ConversationMember"];
 export type Message = Schemas["Message"];
 export type Priority = Message["priority"];
+export type Notification = Schemas["Notification"];
 
 /** Erreur du serveur au format RFC 9457, ou panne de réseau (code NETWORK). */
 export class ApiProblem extends Error {

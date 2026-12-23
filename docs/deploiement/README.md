@@ -159,6 +159,21 @@ L'API garde la version `/v1` tant que des téléphones l'utilisent. L'applicatio
 - Clés de signature gardées dans le coffre du COUSP.
 - Diffusion en test interne, puis à une équipe pilote, puis à tous.
 
+## Notifications sur les téléphones
+
+Facultatif au démarrage : sans ces comptes, l'application prévient seulement quand elle est ouverte. Le COUSP doit fournir :
+
+| À fournir | Où l'obtenir | Où le mettre |
+|---|---|---|
+| `google-services.json` | Projet Firebase, application Android `cd.cousp.syco` | Compilation Android, `GOOGLE_SERVICES_JSON` |
+| Clé JSON d'un compte de service | Même projet, « Comptes de service » | Serveur, `FIREBASE_CREDENTIALS` |
+| Clé `.p8` pour APNs, son identifiant et celui de l'équipe | Compte Apple Developer, « Keys » | Serveur, `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` |
+| « Push Notifications » activé pour `cd.cousp.syco` | Compte Apple Developer, « Identifiers » | Compilation iOS, `SYCO_IOS_PUSH=1` |
+
+- La clé Firebase et la clé Apple sont des secrets : jamais dans le dépôt, lisibles par `api` et `worker` seulement.
+- `worker` doit joindre `fcm.googleapis.com`, `oauth2.googleapis.com` et `api.push.apple.com` en HTTPS.
+- `scheduler` envoie les rappels : s'il s'arrête plus de 2 heures, ceux de la période sont perdus.
+
 ## Mise en service
 
 | Étape | Critère pour passer à la suite |

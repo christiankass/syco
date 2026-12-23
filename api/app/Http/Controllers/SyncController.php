@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Services\Conversations;
+use App\Services\Notifications;
 use App\Services\ReportPresenter;
 use App\Services\ReportTemplates;
 use Illuminate\Database\Query\Builder;
@@ -11,7 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Données du téléphone. Les notifications s'ajouteront ici : leur liste est vide pour l'instant. */
+/** Données du téléphone. */
 class SyncController extends Controller
 {
     private const PAGE = 50;
@@ -34,7 +35,7 @@ class SyncController extends Controller
         ]);
     }
 
-    public function changes(Request $request, ReportTemplates $templates, ReportPresenter $present, Conversations $conversations): JsonResponse
+    public function changes(Request $request, ReportTemplates $templates, ReportPresenter $present, Conversations $conversations, Notifications $notifications): JsonResponse
     {
         $cursor = json_decode((string) base64_decode((string) $request->query('cursor')), true);
         if (! is_array($cursor) || ($cursor['org'] ?? null) !== $this->context->organization->id || ! strtotime($cursor['at'] ?? '')
@@ -53,7 +54,8 @@ class SyncController extends Controller
         return response()->json([
             'server_time' => now()->utc()->toIso8601ZuluString(), 'has_more' => $more,
             'cursor' => $more ? $this->cursor($rows->last()->updated_at, $rows->last()->id, $templateId) : $this->cursor($start, null, $templateId),
-            'reports' => $present->fulls($rows->pluck('id')->all()), 'conversations' => $more ? [] : $conversations->since($cursor['at']), 'notifications' => [],
+            'reports' => $present->fulls($rows->pluck('id')->all()), 'conversations' => $more ? [] : $conversations->since($cursor['at']),
+            'notifications' => $more ? [] : $notifications->since($cursor['at']),
             'report_template' => $templateId === ($cursor['template'] ?? null) ? null : $templates->show($templateId),
         ]);
     }

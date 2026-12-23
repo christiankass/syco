@@ -1,6 +1,6 @@
 # Application mobile SYCO
 
-Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne, avec photos, audio et documents, et messagerie. En français et en anglais.
+Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne, avec photos, audio et documents, messagerie et notifications. En français et en anglais.
 
 ## Lancer
 
@@ -33,7 +33,7 @@ psql -U postgres -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
 - `DEVICE_REVOKED` efface toutes les données locales. `UNAUTHENTICATED` demande de se reconnecter, sans effacer les rapports en attente d'envoi.
 - Le jeton et le profil sont dans le coffre du téléphone (`src/lib/vault.ts`), jamais ailleurs.
 - Tout texte affiché est dans `src/messages/fr.ts` et `src/messages/en.ts`.
-- `android/` et `ios/` sont produits par `npx expo prebuild` : les réglages natifs vont dans `app.json`.
+- `android/` et `ios/` sont produits par `npx expo prebuild` : les réglages natifs vont dans `app.json`, ou dans `app.config.js` s'ils dépendent du poste de compilation.
 
 ## Rapports hors ligne
 
@@ -54,4 +54,13 @@ psql -U postgres -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
 - `src/lib/realtime.ts` écoute Reverb tant que l'application est ouverte. Un signal fait relire l'API. Sans temps réel, la liste se relit toutes les 15 secondes.
 - Une personne retirée d'un groupe perd aussi la copie gardée sur son téléphone, à la synchronisation suivante.
 - Le compilateur React est actif dans l'application mais pas dans les essais : ce qu'un écran affiche doit venir de `useChats()` ou `useReports()`, jamais d'une méthode du magasin, dont le résultat resterait figé.
-- Un message ne prévient pas encore quand l'application est fermée : c'est le rôle des notifications, à venir.
+
+## Notifications
+
+- `src/lib/notice-store.ts` garde les 50 dernières dans la base chiffrée. Une lecture faite hors ligne part au retour du réseau.
+- Une alerte critique non lue reste en tête de tous les écrans.
+- Le téléphone sonne application fermée seulement si elle est compilée avec les comptes ci-dessous, et si le serveur a [les siens](../docs/deploiement/README.md#notifications-sur-les-téléphones). Sans eux, l'application fonctionne et prévient tant qu'elle est ouverte.
+- Android : `GOOGLE_SERVICES_JSON=/chemin/google-services.json` pendant `npx expo prebuild`. Le fichier vient du projet Firebase, pour l'application `cd.cousp.syco`.
+- iPhone : `SYCO_IOS_PUSH=1`, une fois « Push Notifications » activé pour `cd.cousp.syco` dans le compte Apple Developer.
+- Toucher une alerte ouvre la conversation ou le rapport, après un changement d'organisation si besoin.
+- Pas encore essayé : un vrai téléphone, et un vrai envoi par Firebase ou Apple.

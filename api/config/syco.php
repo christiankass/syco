@@ -18,6 +18,18 @@ return [
         'antivirus' => env('ANTIVIRUS', env('APP_ENV') === 'production' ? null : 'off'),
     ],
 
+    // Alertes sur les téléphones. Vide : elles n'arrivent que dans l'application ouverte.
+    'push' => [
+        'firebase_credentials' => env('FIREBASE_CREDENTIALS'),   // fichier JSON du compte de service
+        'apns' => [
+            'key' => env('APNS_KEY'),                            // fichier .p8
+            'key_id' => env('APNS_KEY_ID'),
+            'team_id' => env('APNS_TEAM_ID'),
+            'topic' => env('APNS_TOPIC', 'cd.cousp.syco'),
+            'host' => env('APNS_HOST', 'api.push.apple.com'),    // api.sandbox.push.apple.com pour une version de développement
+        ],
+    ],
+
     'settings' => [
         'report_deadline' => '18:00',
         'reminder_time' => '17:00',

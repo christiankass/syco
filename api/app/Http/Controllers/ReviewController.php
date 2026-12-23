@@ -36,7 +36,7 @@ class ReviewController extends Controller
         return response()->json($present->full($id));
     }
 
-    public function reopen(Request $request, string $id, ReportAccess $access, Reports $reports, ReportPresenter $present): JsonResponse
+    public function reopen(Request $request, string $id, ReportAccess $access, Reports $reports, ReviewCircuit $circuit, ReportPresenter $present): JsonResponse
     {
         $data = $request->validate(['version' => 'required|integer|min:1', 'reason' => 'required|string|max:2000']);
         $report = $access->find($id, lock: true);
@@ -50,6 +50,7 @@ class ReviewController extends Controller
             throw $reports->conflict('REPORT_TRANSITION', $id);
         }
         DB::table('daily_reports')->where('id', $id)->update(['status' => 'correction_requested', 'status_reason' => $data['reason']]);
+        $circuit->tellAuthor($report, 'report.returned');
 
         return response()->json($present->full($id));
     }

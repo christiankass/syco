@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { api, call, readAll, type Page } from "./api";
@@ -37,6 +38,11 @@ export function usePages<T>(key: string, filters: object, read: (cursor?: string
     ([, , cursor]) => read(cursor ?? undefined),
     { revalidateFirstPage: false, keepPreviousData: true },
   );
+  // SWR ne relit pas de lui-même une liste déjà vue
+  const [seen] = useState(data !== undefined);
+  useEffect(() => {
+    if (seen) void mutate();
+  }, [seen, mutate]);
   return {
     items: data?.flatMap((page) => page.data),
     error,

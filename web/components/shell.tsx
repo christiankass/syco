@@ -7,16 +7,18 @@ import { api, call } from "@/lib/api";
 import { isMuted, useConversations } from "@/lib/chat";
 import { fullName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { markRead, useUnread } from "@/lib/notifications";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/lib/session";
 import { Icon, type IconName } from "./icons";
 import { TwoFactorSetup } from "./two-factor";
-import { Card, PageHeader } from "./ui";
+import { Card, Notice, PageHeader, TextLink } from "./ui";
 
 export const sections: { href: string; label: MessageKey; icon: IconName; permissions: string[] }[] = [
   { href: "/validation", label: "nav.review", icon: "review", permissions: ["reports.validate"] },
   { href: "/rapports", label: "nav.reports", icon: "report", permissions: ["reports.write", "reports.view", "reports.validate"] },
   { href: "/messagerie", label: "nav.chat", icon: "chat", permissions: [] },
+  { href: "/notifications", label: "nav.notifications", icon: "bell", permissions: [] },
   { href: "/organisations", label: "nav.organizations", icon: "organization", permissions: ["organizations.manage"] },
   { href: "/utilisateurs", label: "nav.users", icon: "users", permissions: ["users.manage"] },
   { href: "/equipes", label: "nav.structure", icon: "structure", permissions: ["structures.manage"] },
@@ -61,7 +63,8 @@ export function Shell({ children }: { children: ReactNode }) {
                   className={`flex min-h-11 items-center gap-3 rounded-lg px-3 ${current ? "bg-brand-tint font-semibold text-brand-dark" : "hover:bg-canvas"}`}>
                   <Icon name={link.icon} />
                   {t(link.label)}
-                  {link.href === "/messagerie" && <UnreadCount />}
+                  {link.href === "/messagerie" && <UnreadMessages />}
+                  {link.href === "/notifications" && <UnreadNotifications />}
                 </Link>
               );
             })}
@@ -74,17 +77,38 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main id="contenu" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:px-8 sm:py-6">
-        {locked ? <RequiredTwoFactor /> : children}
+        {locked ? <RequiredTwoFactor /> : <>{path !== "/notifications" && <CriticalAlerts />}{children}</>}
       </main>
     </div>
   );
 }
 
-function UnreadCount() {
-  const { t } = useI18n();
+function UnreadMessages() {
   const { data = [] } = useConversations();
-  const count = data.reduce((sum, item) => sum + (isMuted(item) ? 0 : item.unread_count), 0);
-  return count > 0 && <span aria-label={t("chat.unread", { count })} className="ml-auto rounded-full bg-brand px-2 text-xs leading-5 font-semibold text-white">{count > 99 ? "99+" : count}</span>;
+  return <Count label="chat.unread" count={data.reduce((sum, item) => sum + (isMuted(item) ? 0 : item.unread_count), 0)} />;
+}
+
+const UnreadNotifications = () => <Count label="notifications.count" count={useUnread().data?.unread_count ?? 0} />;
+
+function Count({ label, count }: { label: MessageKey; count: number }) {
+  const { t } = useI18n();
+  return count > 0 && <span aria-label={t(label, { count })} className="ml-auto rounded-full bg-brand px-2 text-xs leading-5 font-semibold text-white">{count > 99 ? "99+" : count}</span>;
+}
+
+/** Une alerte critique reste en tête de chaque écran tant qu'elle n'est pas lue. */
+function CriticalAlerts() {
+  const { t } = useI18n();
+  const alerts = useUnread().data?.data.filter((item) => item.priority === "critical") ?? [];
+  return alerts.map((item) => (
+    <Notice key={item.id} tone="bad">
+      <p className="font-bold">{item.title}</p>
+      <p className="line-clamp-3 break-words whitespace-pre-line">{item.body}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-5">
+        <TextLink href="/notifications">{t("alert.open")}</TextLink>
+        <button type="button" onClick={() => void markRead({ ids: [item.id] }).catch(() => {})} className="min-h-11 font-semibold text-brand hover:text-brand-dark">{t("notifications.read")}</button>
+      </div>
+    </Notice>
+  ));
 }
 
 function RequiredTwoFactor() {

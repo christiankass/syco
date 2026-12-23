@@ -54,6 +54,7 @@ return [
         'message_empty' => 'Écrivez un message ou joignez un fichier.',
         'message_media' => 'Ce fichier est introuvable.',
         'message_reply' => 'Le message cité est introuvable.',
+        'no_recipient' => 'Personne ne correspond à ce choix.',
         'cursor' => 'Cette page n\'existe plus. Reprenez au début.',
     ],
 ];

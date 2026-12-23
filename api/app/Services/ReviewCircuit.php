@@ -12,7 +12,7 @@ class ReviewCircuit
     /** Sans circuit configuré : le chef d'équipe, sinon le responsable du service, sinon tout responsable de service. */
     private const FALLBACK_ROLE = 'service_manager';
 
-    public function __construct(private readonly AccessContext $context, private readonly ReportAccess $access) {}
+    public function __construct(private readonly AccessContext $context, private readonly ReportAccess $access, private readonly Notifications $notifications) {}
 
     public function open(\stdClass $report): void
     {
@@ -24,6 +24,7 @@ class ReviewCircuit
             DB::table('report_review_steps')->insert($approver + ['id' => (string) Str::uuid7(), 'organization_id' => $report->organization_id,
                 'report_id' => $report->id, 'cycle' => $cycle, 'step_order' => $i + 1, 'status' => $i === 0 ? 'pending' : 'waiting']);
         }
+        $this->tellReviewers($report);
     }
 
     /** @param 'start'|'approve'|'return'|'reject' $decision */
@@ -55,11 +56,39 @@ class ReviewCircuit
                 (clone $steps)->where('id', $next)->update(['status' => 'pending']);
             }
             $this->move($report, $next ? 'in_review' : 'validated', $comment);
+            $next ? $this->tellReviewers($report) : $this->tellAuthor($report, 'report.validated');
 
             return;
         }
         (clone $steps)->where('status', 'waiting')->update(['status' => 'skipped']);
         $this->move($report, $decision === 'return' ? 'correction_requested' : 'rejected', $comment);
+        $this->tellAuthor($report, $decision === 'return' ? 'report.returned' : 'report.rejected');
+    }
+
+    /** @param 'report.validated'|'report.returned'|'report.rejected' $type */
+    public function tellAuthor(\stdClass $report, string $type): void
+    {
+        $this->notifications->send([[$report->author_id, $report->organization_id]], $type, 'normal', $report->id, ['date' => $report->report_date]);
+    }
+
+    /** Prévient les personnes désignées. Si aucune n'est disponible, celles qui peuvent valider à leur place, comme ReportAccess::awaitingMe(). */
+    private function tellReviewers(\stdClass $report): void
+    {
+        $step = DB::table('report_review_steps')->where('report_id', $report->id)->where('status', 'pending')->first(['approver_id', 'approver_role_id']);
+        $able = DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')->where('rp.permission_code', 'reports.validate')
+            ->join('organization_members as m', fn ($j) => $j->on('m.organization_id', '=', 'ur.organization_id')->on('m.user_id', '=', 'ur.user_id'))
+            ->join('users as u', 'u.id', '=', 'ur.user_id')->where('m.is_active', true)->where('u.is_active', true)
+            ->where('ur.organization_id', $report->organization_id)->where('ur.user_id', '<>', $report->author_id)
+            ->get(['ur.user_id', 'ur.role_id', 'ur.department_id', 'ur.team_id', 'u.availability']);
+        $above = array_column(DB::select('WITH RECURSIVE up AS (SELECT id, parent_id FROM departments WHERE id = ?
+            UNION SELECT d.id, d.parent_id FROM departments d JOIN up ON d.id = up.parent_id) SELECT id FROM up', [$report->department_id]), 'id');
+        $covering = $able->filter(fn ($r) => $r->team_id ? $r->team_id === $report->team_id : ! $r->department_id || in_array($r->department_id, $above, true));
+        $named = $step->approver_id ? $able->where('user_id', $step->approver_id) : $covering->where('role_id', $step->approver_role_id);
+        $available = $named->where('availability', 'available');
+        $people = $available->isNotEmpty() ? $available : $named->concat($covering->where('availability', 'available'));
+
+        $this->notifications->send(array_values($people->pluck('user_id')->unique()->map(fn ($id) => [$id, $report->organization_id])->all()),
+            'report.submitted', 'normal', $report->id, ['date' => $report->report_date, 'author' => $report->author_name]);
     }
 
     /** Écrit même sans changement de statut : la version augmente et avertit les autres écrans ouverts. */

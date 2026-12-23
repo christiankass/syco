@@ -12,6 +12,7 @@ export type Person = Schemas["Person"];
 export type Conversation = Schemas["Conversation"];
 export type ConversationMember = Schemas["ConversationMember"];
 export type Message = Schemas["Message"];
+export type Notification = Schemas["Notification"];
 export type Priority = Message["priority"];
 export type SignInResult = Schemas["TokenResponse"] | Schemas["TwoFactorChallenge"];
 

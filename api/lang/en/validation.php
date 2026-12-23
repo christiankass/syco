@@ -222,6 +222,7 @@ return [
         'message_empty' => 'Write a message or attach a file.',
         'message_media' => 'This file cannot be found.',
         'message_reply' => 'The quoted message cannot be found.',
+        'no_recipient' => 'Nobody matches this choice.',
         'cursor' => 'This page no longer exists. Start again.',
     ],
 ];

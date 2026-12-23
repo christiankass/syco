@@ -80,6 +80,23 @@ class AccessContext
     }
 
     /**
+     * Pour une tâche : la base n'ouvre ces lignes qu'à cette personne, quel que soit le compte PostgreSQL.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $action
+     * @return T
+     */
+    public static function actingAs(string $userId, string $organizationId, callable $action): mixed
+    {
+        return DB::transaction(function () use ($userId, $organizationId, $action) {
+            DB::select("SELECT set_config('app.user_id', ?, true), set_config('app.organization_id', ?, true)", [$userId, $organizationId]);
+
+            return $action();
+        });
+    }
+
+    /**
      * Une permission sensible ne vaut que si le rôle porte sur toute l'organisation.
      * Pour les autres, l'appelant doit encore contrôler la portée (équipe ou service).
      */

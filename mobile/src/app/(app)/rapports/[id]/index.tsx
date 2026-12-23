@@ -8,6 +8,7 @@ import { Button, Card, Detail, Field, List, Notice, Row, Screen, useSubmit } fro
 import { formatDay } from "@/lib/format";
 import { problemText, useI18n } from "@/lib/i18n";
 import { attachmentsOf, headOf, isConflict, isEditable, sectionsOf, textOf, type LocalReport } from "@/lib/report-store";
+import { useSeen } from "@/lib/notices";
 import { useReports } from "@/lib/reports";
 import { colors, type } from "@/lib/theme";
 
@@ -15,6 +16,7 @@ export default function ReportScreen() {
   const { t, locale } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { store, reports } = useReports();
+  useSeen(id);
   const report = reports.find((item) => item.id === id);
   if (!report) return <Screen back title={t("tab.reports")}><Text style={type.body}>{t("reports.empty")}</Text></Screen>;
   const saved = t(report.draft || !report.server ? "report.saved" : "report.synced");

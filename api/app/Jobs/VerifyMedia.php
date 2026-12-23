@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\AccessContext;
 use App\Services\Antivirus;
 use App\Services\MediaFiles;
 use App\Services\MediaTypes;
@@ -120,8 +121,6 @@ class VerifyMedia implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * La base n'ouvre ce fichier qu'à son propriétaire : la tâche agit en son nom, quel que soit le compte PostgreSQL.
-     *
      * @template T
      *
      * @param  callable(): T  $action
@@ -129,10 +128,6 @@ class VerifyMedia implements ShouldBeUnique, ShouldQueue
      */
     private function asOwner(callable $action): mixed
     {
-        return DB::transaction(function () use ($action) {
-            DB::select("SELECT set_config('app.user_id', ?, true), set_config('app.organization_id', ?, true)", [$this->ownerId, $this->organizationId]);
-
-            return $action();
-        });
+        return AccessContext::actingAs($this->ownerId, $this->organizationId, $action);
     }
 }

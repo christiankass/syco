@@ -5,6 +5,7 @@ import { AppState, Platform } from "react-native";
 import { ApiProblem, request, type Me, type SignInResult } from "./api";
 import { I18nProvider, phoneLocale } from "./i18n";
 import { eraseDatabase } from "./database";
+import { silence } from "./push";
 import { clearSession, deviceId, loadSession, saveSession } from "./vault";
 
 export type Ended = "expired" | "revoked" | "suspended";
@@ -43,6 +44,7 @@ export function SessionProvider({ onReady, children }: { onReady?: () => void; c
   const close = useCallback(async (ended: Ended | null) => {
     token.current = null;
     await clearSession();
+    void silence(); // peut attendre le réseau
     // Session expirée ou compte suspendu : les rapports non envoyés attendent la prochaine connexion
     if (ended === null || ended === "revoked") await eraseDatabase();
     setState({ ready: true, me: null, ended });

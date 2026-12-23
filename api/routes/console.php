@@ -3,6 +3,7 @@
 use App\Jobs\VerifyMedia;
 use App\Services\Conversations;
 use App\Services\MediaFiles;
+use App\Services\Notifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
@@ -22,3 +23,8 @@ Schedule::call(fn (MediaFiles $files) => $files->prune())->name('syco:prune-medi
 
 // À la fin d'un accord, les membres du partenaire quittent les groupes du COUSP
 Schedule::call(fn (Conversations $conversations) => $conversations->releaseFormerPartners())->name('syco:release-former-partners')->hourly()->onOneServer();
+
+// Chaque organisation a son heure de rappel et son heure limite
+Schedule::call(fn (Notifications $notifications) => $notifications->remind())->name('syco:remind')->everyFiveMinutes()->onOneServer();
+
+Schedule::call(fn (Notifications $notifications) => $notifications->prune())->name('syco:prune-notifications')->dailyAt('02:30')->onOneServer();

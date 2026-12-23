@@ -44,6 +44,7 @@ Chacun n'a qu'un canal, `presence-user.{user_id}.{organization_id}`, autorisé p
 | `message.created` | `conversation_id`, `seq` | les messages après le dernier connu |
 | `conversation.updated` | `conversation_id` | la conversation ; 404 si la personne n'en fait plus partie |
 | `receipts.updated` | `conversation_id`, `user_id`, `last_delivered_seq`, `last_read_seq` | rien : les accusés sont complets. Pas diffusé aux groupes de plus de 30 personnes |
+| `notifications.updated` | rien | les notifications. Une notification de message n'a que `message.created` |
 
 Un accès retiré (appareil, compte, mot de passe, second facteur) coupe les connexions ouvertes de la personne.
 
