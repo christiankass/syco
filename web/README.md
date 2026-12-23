@@ -1,23 +1,24 @@
 # Site web SYCO
 
-Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation). En français et en anglais.
+Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation), messagerie. En français et en anglais.
 
 ## Lancer
 
-Démarrer d'abord le [serveur Laravel](../api/README.md) sur le port 8000, puis :
+Démarrer d'abord le [serveur Laravel](../api/README.md) sur le port 8000 et Reverb sur le port 8080, puis :
 
 ```bash
 npm ci
 npm run dev        # http://localhost:3000
 ```
 
-Si Laravel est ailleurs, copier `.env.example` vers `.env.local`. `API_ORIGIN` est lue à la compilation. En production, Nginx envoie directement `/api` et `/sanctum` à Laravel.
+S'ils sont ailleurs, copier `.env.example` vers `.env.local`. `API_ORIGIN` et `REVERB_ORIGIN` sont lues à la compilation. En production, Nginx envoie directement `/api` et `/sanctum` à Laravel, et `/app` à Reverb.
 
 ## Tester
 
 ```bash
 npm run lint && npm run typecheck
-npm run build && npm run e2e
+API_ORIGIN=http://127.0.0.1:8100 REVERB_ORIGIN=http://127.0.0.1:8180 npm run build
+npm run e2e
 ```
 
 `npm run e2e` pilote un navigateur contre le vrai serveur. Il lui faut PostgreSQL, Redis et une base `syco_e2e`, **effacée à chaque lancement** :
@@ -36,4 +37,6 @@ psql -U postgres -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
 - Une écriture de rapport porte `syncHeaders()`, et l'éditeur envoie ses enregistrements un par un : deux envois simultanés se feraient conflit.
 - L'éditeur saisit du texte simple. Un gras ou une liste venus d'une autre application s'affichent, mais deviennent du texte simple si l'on corrige le rapport ici.
 - Un envoi de fichier (`lib/uploads.ts`) vit hors de React : il continue quand on change de page. Un rechargement l'arrête, et rajouter le même fichier le reprend.
+- Le temps réel (`lib/realtime.tsx`) ne transporte que des signaux. La liste des conversations (`lib/chat.ts`) fait foi : elle se relit au signal, ou toutes les 15 secondes sans temps réel, et la conversation ouverte la suit.
+- Un message écrit part hors de React, dans l'ordre, et repart avec le même identifiant après une coupure.
 - L'API donne l'adresse complète d'un fichier. Le site n'en garde que le chemin, pour rester sur sa propre origine.

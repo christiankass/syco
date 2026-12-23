@@ -42,6 +42,7 @@ jobs:
       - run: npm run build
         env:
           API_ORIGIN: http://127.0.0.1:8100
+          REVERB_ORIGIN: http://127.0.0.1:8180
       - run: composer install --no-interaction --prefer-dist
         working-directory: api
       - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../database/00_roles.sql -c 'CREATE DATABASE syco_e2e OWNER syco_owner'

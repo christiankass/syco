@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { apiEnv, apiOrigin, apiPort, webPort } from "./e2e/environment";
+import { apiEnv, apiOrigin, apiPort, reverbPort, webPort } from "./e2e/environment";
 
 // Un seul parcours, dans l'ordre : chaque étape s'appuie sur les données de la précédente.
 export default defineConfig({
@@ -19,6 +19,7 @@ export default defineConfig({
       url: `${apiOrigin}/up`,
       stderr: "ignore",
     },
+    { command: "php artisan reverb:start", cwd: "../api", env: apiEnv, port: reverbPort },
     { command: `npx next start --port ${webPort}`, url: `http://localhost:${webPort}/connexion` },
   ],
 });
