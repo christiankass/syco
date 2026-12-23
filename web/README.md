@@ -39,5 +39,8 @@ psql -U postgres -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
 - Un envoi de fichier (`lib/uploads.ts`) vit hors de React : il continue quand on change de page. Un rechargement l'arrête, et rajouter le même fichier le reprend.
 - Le temps réel (`lib/realtime.tsx`) ne transporte que des signaux. La liste des conversations (`lib/chat.ts`) fait foi : elle se relit au signal, ou toutes les 15 secondes sans temps réel, et la conversation ouverte la suit.
 - Une notification se relit au signal `notifications.updated`. Ouvrir une conversation ou un rapport la marque lue ; une instruction ou une alerte se lit sur place.
+- Les filtres d'une page vivent dans son adresse (`lib/filters.ts`). Le tableau de bord se relit toutes les minutes.
+- Un graphique est un SVG sans attribut `style`, avec ses nombres dans un tableau (`components/chart.tsx`).
+- Un export se demande avec `ExportButtons`, qui attend le fichier puis le télécharge.
 - Un message écrit part hors de React, dans l'ordre, et repart avec le même identifiant après une coupure.
 - L'API donne l'adresse complète d'un fichier. Le site n'en garde que le chemin, pour rester sur sa propre origine.

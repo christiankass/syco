@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Services\AccessContext;
 use App\Services\Antivirus;
+use App\Services\Images;
 use App\Services\MediaFiles;
 use App\Services\MediaTypes;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -22,9 +23,6 @@ class VerifyMedia implements ShouldBeUnique, ShouldQueue
     use Queueable;
 
     private const THUMBNAIL = 480;
-
-    /** Au-delà, l'image est gardée sans vignette, pour ne pas épuiser la mémoire. */
-    private const MAX_PIXELS = 60_000_000;
 
     public int $tries = 5;
 
@@ -67,7 +65,7 @@ class VerifyMedia implements ShouldBeUnique, ShouldQueue
 
         $folder = $file->organization_id.'/'.substr((string) $file->created_at, 0, 7);
         $this->store($folder, $this->id, $path);
-        $thumbnail = $file->kind === 'image' ? $this->thumbnail($path) : null;
+        $thumbnail = $file->kind === 'image' ? Images::reduce($path, self::THUMBNAIL) : null;
         if ($thumbnail !== null) {
             Storage::disk('media')->put("$folder/$this->id.jpg", $thumbnail);
         }
@@ -89,29 +87,6 @@ class VerifyMedia implements ShouldBeUnique, ShouldQueue
     private function store(string $folder, string $name, string $path): void
     {
         Storage::disk('media')->putFileAs($folder, new UploadedFile($path), $name) ?: throw new RuntimeException('Rangement du fichier impossible');
-    }
-
-    private function thumbnail(string $path): ?string
-    {
-        [$width, $height] = getimagesize($path) ?: [0, 0];
-        if ($width * $height > self::MAX_PIXELS) {
-            return null;
-        }
-        ini_set('memory_limit', '512M');
-        $image = @imagecreatefromstring((string) file_get_contents($path));
-        if (! $image) {
-            return null;
-        }
-        $scale = min(1, self::THUMBNAIL / max($width, $height));
-        $small = imagecreatetruecolor(max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))) ?: throw new RuntimeException('Vignette impossible');
-        imagefill($small, 0, 0, (int) imagecolorallocate($small, 255, 255, 255));   // fond des images transparentes
-        imagecopyresampled($small, $image, 0, 0, 0, 0, imagesx($small), imagesy($small), $width, $height);
-        $angle = [3 => 180, 6 => 270, 8 => 90][@exif_read_data($path)['Orientation'] ?? 1] ?? 0;
-        $small = $angle ? imagerotate($small, $angle, 0) ?: $small : $small;
-        ob_start();
-        imagejpeg($small, null, 80);
-
-        return ob_get_clean() ?: null;
     }
 
     /** @param array<string, mixed> $change */

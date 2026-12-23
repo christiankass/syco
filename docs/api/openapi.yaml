@@ -941,8 +941,10 @@ paths:
       operationId: getDashboard
       summary: Lire les indicateurs de sa portée
       description: |
-        `missing` compte les rapports attendus et non transmis, brouillons compris. Les indicateurs globaux
-        (`users`, `partner_organizations`) ne sont fournis qu'aux rôles du COUSP.
+        Sans période, la journée en cours. Un jour à venir n'est jamais compté. `expected` et `missing` viennent des affectations,
+        brouillons compris dans `missing` ; les autres nombres viennent des rapports. Un rapport écrit un jour non attendu
+        compte donc dans `submitted` seulement. Un filtre par zone suit l'affectation pour les premiers, le rapport pour les autres.
+        Les indicateurs globaux (`users`, `partner_organizations`) ne sont fournis qu'aux rôles qui portent sur tout le COUSP.
       x-permission: dashboard.view
       parameters:
         - { $ref: '#/components/parameters/From' }
@@ -951,11 +953,13 @@ paths:
         - { $ref: '#/components/parameters/DepartmentFilter' }
         - { $ref: '#/components/parameters/TeamFilter' }
         - { $ref: '#/components/parameters/ZoneFilter' }
+        - { name: author_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
         - { $ref: '#/components/parameters/IncludePartners' }
       responses:
         '200': { description: Indicateurs, content: { application/json: { schema: { $ref: '#/components/schemas/Dashboard' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /dashboard/missing-reports:
     get:
       tags: [Pilotage]
@@ -986,7 +990,9 @@ paths:
       tags: [Pilotage]
       operationId: createExport
       summary: Demander un export PDF ou Excel
-      description: L'export suit les mêmes droits que la liste. Il est inscrit au journal d'audit.
+      description: |
+        L'export suit les mêmes droits que la liste, relus au moment d'écrire le fichier. Il est inscrit au journal d'audit.
+        Une liste ou un journal compte 1 000 lignes au plus en PDF, et 20 000 en Excel.
       x-permission: reports.export
       requestBody:
         required: true
@@ -999,11 +1005,12 @@ paths:
                 kind: { type: string, enum: [report, report_list, statistics, audit_log], description: '`audit_log` demande aussi `audit.view`' }
                 format: { type: string, enum: [pdf, xlsx] }
                 report_id: { $ref: '#/components/schemas/Id' }
-                filters: { type: object, description: Mêmes noms que les filtres de la liste, additionalProperties: true }
+                filters: { type: object, description: 'Mêmes noms que les filtres de la liste des rapports, du tableau de bord ou du journal', additionalProperties: true }
       responses:
         '202': { description: Export en préparation, content: { application/json: { schema: { $ref: '#/components/schemas/Export' } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Invalid' }
   /exports/{export_id}:
     parameters: [ { name: export_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } } ]
@@ -1876,19 +1883,35 @@ components:
         missing: { type: integer }
     Dashboard:
       type: object
-      required: [generated_at, totals, by_organization, by_day, active_agents, online_agents]
+      required: [generated_at, from, to, users, partner_organizations, active_agents, online_agents, totals, by_organization, by_department, by_zone, by_day, teams_to_remind, oldest_pending]
       properties:
         generated_at: { type: string, format: date-time }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
         users: { type: [integer, 'null'] }
         partner_organizations: { type: [integer, 'null'] }
-        active_agents: { type: integer }
+        active_agents: { type: integer, description: Agents dont un rapport est attendu dans la période }
         online_agents: { type: integer }
         totals: { $ref: '#/components/schemas/ReportCounts' }
-        by_organization: { type: array, items: { type: object, required: [organization, counts], properties: { organization: { $ref: '#/components/schemas/Ref' }, counts: { $ref: '#/components/schemas/ReportCounts' }, median_review_hours: { type: [number, 'null'] } } } }
+        by_organization: { type: array, items: { type: object, required: [organization, counts, corrected, median_review_hours], properties: { organization: { $ref: '#/components/schemas/Ref' }, counts: { $ref: '#/components/schemas/ReportCounts' }, corrected: { type: integer, description: Rapports retournés au moins une fois pour correction }, median_review_hours: { type: [number, 'null'], description: 'De la dernière soumission à la validation' } } } }
+        by_department: { type: array, description: Services de son organisation seulement, items: { type: object, required: [department, counts], properties: { department: { $ref: '#/components/schemas/Ref' }, counts: { $ref: '#/components/schemas/ReportCounts' } } } }
+        by_zone: { type: array, items: { type: object, required: [zone, submitted], properties: { zone: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }, submitted: { type: integer } } } }
         by_day: { type: array, items: { type: object, required: [date, counts], properties: { date: { type: string, format: date }, counts: { $ref: '#/components/schemas/ReportCounts' } } } }
+        teams_to_remind:
+          type: array
+          description: Les cinq équipes à qui il manque le plus de rapports. Celles d'un partenaire n'ont pas de nom.
+          items:
+            type: object
+            required: [team, organization, missing, last_submitted_at]
+            properties:
+              team: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
+              organization: { $ref: '#/components/schemas/Ref' }
+              missing: { type: integer }
+              last_submitted_at: { type: [string, 'null'], format: date-time }
+        oldest_pending: { type: array, description: Les cinq rapports qui attendent une décision depuis le plus longtemps, items: { $ref: '#/components/schemas/ReportSummary' } }
     Export:
       type: object
-      required: [id, status]
+      required: [id, status, download_url]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         status: { type: string, enum: [queued, running, ready, failed] }

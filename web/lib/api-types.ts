@@ -782,8 +782,10 @@ export interface paths {
         };
         /**
          * Lire les indicateurs de sa portée
-         * @description `missing` compte les rapports attendus et non transmis, brouillons compris. Les indicateurs globaux
-         *     (`users`, `partner_organizations`) ne sont fournis qu'aux rôles du COUSP.
+         * @description Sans période, la journée en cours. Un jour à venir n'est jamais compté. `expected` et `missing` viennent des affectations,
+         *     brouillons compris dans `missing` ; les autres nombres viennent des rapports. Un rapport écrit un jour non attendu
+         *     compte donc dans `submitted` seulement. Un filtre par zone suit l'affectation pour les premiers, le rapport pour les autres.
+         *     Les indicateurs globaux (`users`, `partner_organizations`) ne sont fournis qu'aux rôles qui portent sur tout le COUSP.
          */
         get: operations["getDashboard"];
         put?: never;
@@ -822,7 +824,8 @@ export interface paths {
         put?: never;
         /**
          * Demander un export PDF ou Excel
-         * @description L'export suit les mêmes droits que la liste. Il est inscrit au journal d'audit.
+         * @description L'export suit les mêmes droits que la liste, relus au moment d'écrire le fichier. Il est inscrit au journal d'audit.
+         *     Une liste ou un journal compte 1 000 lignes au plus en PDF, et 20 000 en Excel.
          */
         post: operations["createExport"];
         delete?: never;
@@ -1572,21 +1575,48 @@ export interface components {
         Dashboard: {
             /** Format: date-time */
             generated_at: string;
-            users?: number | null;
-            partner_organizations?: number | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            users: number | null;
+            partner_organizations: number | null;
+            /** @description Agents dont un rapport est attendu dans la période */
             active_agents: number;
             online_agents: number;
             totals: components["schemas"]["ReportCounts"];
             by_organization: {
                 organization: components["schemas"]["Ref"];
                 counts: components["schemas"]["ReportCounts"];
-                median_review_hours?: number | null;
+                /** @description Rapports retournés au moins une fois pour correction */
+                corrected: number;
+                /** @description De la dernière soumission à la validation */
+                median_review_hours: number | null;
+            }[];
+            /** @description Services de son organisation seulement */
+            by_department: {
+                department: components["schemas"]["Ref"];
+                counts: components["schemas"]["ReportCounts"];
+            }[];
+            by_zone: {
+                zone: components["schemas"]["Ref"] | null;
+                submitted: number;
             }[];
             by_day: {
                 /** Format: date */
                 date: string;
                 counts: components["schemas"]["ReportCounts"];
             }[];
+            /** @description Les cinq équipes à qui il manque le plus de rapports. Celles d'un partenaire n'ont pas de nom. */
+            teams_to_remind: {
+                team: components["schemas"]["Ref"] | null;
+                organization: components["schemas"]["Ref"];
+                missing: number;
+                /** Format: date-time */
+                last_submitted_at: string | null;
+            }[];
+            /** @description Les cinq rapports qui attendent une décision depuis le plus longtemps */
+            oldest_pending: components["schemas"]["ReportSummary"][];
         };
         Export: {
             id: components["schemas"]["Id"];
@@ -1596,7 +1626,7 @@ export interface components {
              * Format: uri
              * @description Adresse signée, valable 5 minutes
              */
-            download_url?: string | null;
+            download_url: string | null;
         };
         OrganizationPatch: {
             name?: string;
@@ -3477,6 +3507,7 @@ export interface operations {
                 department_id?: components["parameters"]["DepartmentFilter"];
                 team_id?: components["parameters"]["TeamFilter"];
                 zone_id?: components["parameters"]["ZoneFilter"];
+                author_id?: components["schemas"]["Id"];
                 /** @description Demande la permission `reports.view_partners` */
                 include_partners?: components["parameters"]["IncludePartners"];
             };
@@ -3497,6 +3528,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
         };
     };
     listMissingReports: {
@@ -3550,7 +3582,7 @@ export interface operations {
                     /** @enum {string} */
                     format: "pdf" | "xlsx";
                     report_id?: components["schemas"]["Id"];
-                    /** @description Mêmes noms que les filtres de la liste */
+                    /** @description Mêmes noms que les filtres de la liste des rapports, du tableau de bord ou du journal */
                     filters?: {
                         [key: string]: unknown;
                     };
@@ -3569,6 +3601,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
         };
     };

@@ -2,8 +2,10 @@
 
 use App\Jobs\VerifyMedia;
 use App\Services\Conversations;
+use App\Services\Exports;
 use App\Services\MediaFiles;
 use App\Services\Notifications;
+use App\Services\Reports;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
@@ -28,3 +30,10 @@ Schedule::call(fn (Conversations $conversations) => $conversations->releaseForme
 Schedule::call(fn (Notifications $notifications) => $notifications->remind())->name('syco:remind')->everyFiveMinutes()->onOneServer();
 
 Schedule::call(fn (Notifications $notifications) => $notifications->prune())->name('syco:prune-notifications')->dailyAt('02:30')->onOneServer();
+
+Schedule::call(fn (Exports $exports) => $exports->prune())->name('syco:prune-exports')->hourly()->onOneServer();
+
+// Chaque organisation choisit après combien de jours un rapport traité passe aux archives
+Schedule::call(fn (Reports $reports) => $reports->archive())->name('syco:archive-reports')->dailyAt('01:30')->onOneServer();
+
+Schedule::command('queue:prune-failed --hours=336')->daily()->onOneServer();

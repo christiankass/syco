@@ -186,6 +186,11 @@ class MediaTest extends TestCase
         $this->api('GET', "/media/$id/content", token: $partner)->assertNotFound();
         $this->chunk($id, 0, 'x', $manager)->assertNotFound();
 
+        // Le PDF du rapport contient la photo
+        $export = $this->api('POST', '/exports', ['kind' => 'report', 'format' => 'pdf', 'report_id' => $report], $manager)->assertStatus(202)->json('id');
+        $this->flushHeaders();
+        $this->assertStringContainsString('/Subtype /Image', $this->get($this->api('GET', "/exports/$export", token: $manager)->json('download_url'))->assertOk()->streamedContent());
+
         $url = $this->open($id, $manager);
         $this->flushHeaders();
         $full = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Content-Type-Options', 'nosniff');

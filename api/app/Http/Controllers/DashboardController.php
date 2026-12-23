@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Dashboard;
 use App\Services\Realtime;
 use App\Services\ReportAccess;
+use App\Services\ReportList;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,6 +13,11 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
+    public function show(Request $request, Dashboard $dashboard): JsonResponse
+    {
+        return response()->json($dashboard->read(ReportList::checkPeriod($request->validate(ReportList::PLACES))));
+    }
+
     public function missingReports(Request $request, ReportAccess $access): JsonResponse
     {
         $f = $request->validate(['date' => 'required|date_format:Y-m-d', 'organization_id' => 'uuid', 'team_id' => 'uuid', 'include_partners' => 'in:true,false']);

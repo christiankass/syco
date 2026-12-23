@@ -89,6 +89,19 @@ Choix faits pendant le développement, à confirmer avec le COUSP :
 - L'écran verrouillé ne montre que le type et le niveau, par exemple « Message urgent ».
 - Une notification est effacée après 90 jours. Le message, le rapport et la trace de l'alerte dans le journal d'audit restent.
 
+## Tableaux de bord et exports
+
+À confirmer avec le COUSP :
+
+- Un rapport est attendu de chaque agent affecté et actif, les jours prévus par son affectation. Un brouillon compte comme non transmis. Les jours fériés et les congés ne sont pas pris en compte.
+- Le taux de transmission compare les rapports attendus et ceux qui sont arrivés. Un rapport écrit un jour non attendu compte dans les transmis, jamais dans ce taux.
+- Un filtre par zone suit l'affectation de l'agent pour les attendus, et la zone du rapport pour les autres nombres.
+- Le délai de validation est le délai médian entre la dernière soumission et la validation.
+- La coordination voit les nombres de chaque partenaire dont l'accord permet le partage, sans le détail de ses services ni de ses équipes.
+- Exporter demande la permission `reports.export`, que les chefs d'équipe, les agents et les observateurs n'ont pas. Chaque demande est inscrite au journal d'audit. Le fichier est effacé après 24 heures.
+- Un PDF de liste compte 1 000 lignes au plus, un fichier Excel 20 000. Le texte des rubriques n'est que dans Excel et dans le PDF d'un seul rapport.
+- Un rapport validé ou rejeté passe aux archives après le délai choisi par son organisation, compté depuis sa dernière modification. Sans délai choisi, rien n'est archivé. Un rapport archivé ne se rouvre plus.
+
 ## Règles laissées à l'application
 
 La base ne vérifie pas la portée des rôles (équipe, service), les rubriques obligatoires, ni les droits d'administration d'un groupe. Le serveur Laravel doit les contrôler et les tester.

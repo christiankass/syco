@@ -44,6 +44,27 @@ class RichText
         return ['content' => $clean, 'plain_text' => $text];
     }
 
+    /** Texte enregistré, donc déjà contrôlé par clean(), pour un document PDF. */
+    public static function html(\stdClass $node): string
+    {
+        if ($node->type === 'text') {
+            $tags = ['bold' => 'strong', 'italic' => 'em', 'underline' => 'u'];
+
+            return array_reduce($node->marks ?? [], fn (string $text, \stdClass $mark) => "<{$tags[$mark->type]}>$text</{$tags[$mark->type]}>", e($node->text));
+        }
+        $inside = implode('', array_map(self::html(...), $node->content ?? []));
+
+        return match ($node->type) {
+            'doc' => $inside,
+            'hardBreak' => '<br>',
+            'heading' => "<h3>$inside</h3>",
+            'bulletList' => "<ul>$inside</ul>",
+            'orderedList' => "<ol>$inside</ol>",
+            'listItem' => "<li>$inside</li>",
+            default => "<p>$inside</p>",
+        };
+    }
+
     /**
      * @param  array<mixed>  $node
      * @return array<string, mixed>

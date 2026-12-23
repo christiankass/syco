@@ -6,7 +6,7 @@ import { sections } from "@/components/shell";
 import { Loading } from "@/components/ui";
 import { useSession } from "@/lib/session";
 
-/** Ouvre la première rubrique accessible. Le tableau de bord prendra cette place. */
+/** Ouvre la première rubrique accessible. Pour un responsable, c'est le tableau de bord. */
 export default function HomePage() {
   const { can } = useSession();
   const router = useRouter();

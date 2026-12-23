@@ -19,6 +19,14 @@ class Reports
         private readonly ReviewCircuit $circuit,
     ) {}
 
+    /** Range les rapports traités depuis assez longtemps. Lancé avec le compte des tâches, qui voit toutes les organisations. */
+    public function archive(): void
+    {
+        DB::statement("UPDATE daily_reports r SET status = 'archived' FROM organizations o
+            WHERE o.id = r.organization_id AND r.status IN ('validated', 'rejected')
+              AND r.updated_at < now() - make_interval(days => (o.settings->>'archive_after_days')::int)");
+    }
+
     /**
      * @param  array<string, mixed>  $data  entrée déjà validée
      * @param  array<string, mixed>  $documents  texte de chaque rubrique, tel que reçu

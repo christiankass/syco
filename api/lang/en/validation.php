@@ -223,6 +223,7 @@ return [
         'message_media' => 'This file cannot be found.',
         'message_reply' => 'The quoted message cannot be found.',
         'no_recipient' => 'Nobody matches this choice.',
+        'export_size' => 'This selection has :count rows, with a maximum of :max. Shorten the period, or choose Excel.',
         'cursor' => 'This page no longer exists. Start again.',
     ],
 ];

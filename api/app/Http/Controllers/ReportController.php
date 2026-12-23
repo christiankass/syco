@@ -2,51 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Department;
 use App\Services\ReportAccess;
+use App\Services\ReportList;
 use App\Services\ReportPresenter;
 use App\Services\Reports;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class ReportController extends Controller
 {
-    private const STATUSES = ['draft', 'submitted', 'in_review', 'correction_requested', 'validated', 'rejected', 'archived'];
-
-    public function index(Request $request, ReportAccess $access, ReportPresenter $present): JsonResponse
+    public function index(Request $request, ReportList $list, ReportPresenter $present): JsonResponse
     {
-        $status = $request->query('status');
-        $f = Validator::validate(['status' => is_string($status) ? explode(',', $status) : null] + $request->query(), [
-            'q' => 'string|min:2|max:200', 'status' => 'nullable|array', 'status.*' => Rule::in(self::STATUSES),
-            'awaiting_my_review' => 'in:true,false', 'include_partners' => 'in:true,false',
-            'from' => 'date_format:Y-m-d', 'to' => 'date_format:Y-m-d',
-            'organization_id' => 'uuid', 'department_id' => 'uuid', 'team_id' => 'uuid', 'zone_id' => 'uuid', 'author_id' => 'uuid',
-        ]);
-        if (isset($f['from'], $f['to']) && Carbon::parse($f['from'])->diffInDays(Carbon::parse($f['to'])) > 365) {
-            throw self::invalid('to', 'period');
-        }
-        if ($request->boolean('include_partners')) {
-            $this->context->openPartnerReports();
-        }
+        $query = $list->query($list->validate($request->query()));
 
-        $query = $access->readable()->select(['r.id', 'r.report_date'])
-            ->when($f['status'] ?? null, fn (Builder $q, array $list) => $q->whereIn('r.status', $list), fn (Builder $q) => $q->where('r.status', '<>', 'archived'))
-            ->when($f['from'] ?? null, fn (Builder $q, string $day) => $q->where('r.report_date', '>=', $day))
-            ->when($f['to'] ?? null, fn (Builder $q, string $day) => $q->where('r.report_date', '<=', $day))
-            ->when($f['department_id'] ?? null, fn (Builder $q, string $id) => $q->whereIn('r.department_id', [$id, ...Department::withDescendants($id)]))
-            ->when($f['q'] ?? null, $this->search(...))
-            ->when($request->boolean('awaiting_my_review'), $access->awaitingMe(...));
-        foreach (['organization_id', 'team_id', 'zone_id', 'author_id'] as $column) {
-            $query->when($f[$column] ?? null, fn (Builder $q, string $id) => $q->where("r.$column", $id));
-        }
-
-        return response()->json($this->page($query->orderByDesc('r.report_date')->orderByDesc('r.id'),
-            fn (array $list) => $present->summaries(array_column($list, 'id'))));
+        return response()->json($this->page($query->select(['r.id', 'r.report_date'])->orderByDesc('r.report_date')->orderByDesc('r.id'),
+            fn (array $rows) => $present->summaries(array_column($rows, 'id'))));
     }
 
     public function show(string $id, ReportAccess $access, ReportPresenter $present): JsonResponse
@@ -97,13 +69,5 @@ class ReportController extends Controller
         $access->find($id);
 
         return response()->json(['data' => $present->history($id)]);
-    }
-
-    private function search(Builder $query, string $text): void
-    {
-        $like = '%'.addcslashes($text, '%_\\').'%';
-        $query->where(fn (Builder $q) => $q->whereLike('r.reference', $like)->orWhereLike('r.author_name', $like)->orWhereLike('r.mission_title', $like)
-            ->orWhereExists(fn (Builder $s) => $s->from('report_sections as s')->whereColumn('s.report_id', 'r.id')
-                ->whereRaw("to_tsvector('french', s.plain_text) @@ websearch_to_tsquery('french', ?)", [$text])));
     }
 }

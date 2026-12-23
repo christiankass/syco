@@ -39,6 +39,7 @@ test.beforeAll(async ({ browser }) => {
   await signIn(agent, "aline@example.org");
   await expect(agent.getByRole("heading", { name: "Mes rapports" })).toBeVisible();
   await signIn(leader, "joel@example.org");
+  await leader.getByRole("link", { name: "Rapports à valider" }).click();
   await expect(leader.getByText("Aucun rapport n’attend votre décision.")).toBeVisible();
 });
 
@@ -150,6 +151,7 @@ test("le chef d’équipe demande une correction, avec un motif obligatoire", as
   await leader.getByLabel("Observation pour l’agent").fill("Précisez le nombre de registres.");
   await leader.getByRole("button", { name: "Demander une correction" }).click();
   await expect(leader.getByText("Décision enregistrée.")).toBeVisible();
+  await leader.getByRole("link", { name: "Rapports à valider" }).click();
   await expect(leader.getByText("Aucun rapport n’attend votre décision.")).toBeVisible();
 });
 

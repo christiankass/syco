@@ -97,6 +97,25 @@ class AccessContext
     }
 
     /**
+     * Pour une tâche qui lit à la place d'une personne : ses droits du moment, et l'isolation du site.
+     * Le compte des tâches ignore l'isolation, d'où le changement de rôle.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $action
+     * @return T
+     */
+    public function runAs(string $userId, string $organizationId, Closure $action): mixed
+    {
+        return DB::transaction(function () use ($userId, $organizationId, $action) {
+            DB::statement('SET LOCAL ROLE syco_app');
+            $this->start(User::query()->findOrFail($userId), $organizationId);
+
+            return $action();
+        });
+    }
+
+    /**
      * Une permission sensible ne vaut que si le rôle porte sur toute l'organisation.
      * Pour les autres, l'appelant doit encore contrôler la portée (équipe ou service).
      */

@@ -89,7 +89,7 @@ export function PageHeader({ title, subtitle, back, children }: { title: string;
 
 export function Card({ title, hint, aside, flush, children }: { title?: string; hint?: ReactNode; aside?: ReactNode; flush?: boolean; children: ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-white">
+    <section className="overflow-hidden rounded-2xl border border-line bg-white print:break-inside-avoid">
       {title && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
           <div>

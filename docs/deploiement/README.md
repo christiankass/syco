@@ -87,6 +87,10 @@ Les morceaux d'un envoi en cours sont dans un dossier (`MEDIA_INCOMING`) partag�
 
 L'application n'utilise que l'interface S3 : changer de produit revient à copier les fichiers et à modifier la configuration.
 
+### Exports
+
+Les exports PDF et Excel sont dans le dossier `exports/` du même espace et sont effacés après 24 heures. Un PDF se compose en mémoire : donner 1 Go au conteneur `worker` et lancer `php artisan queue:work --memory=1024`. Une base créée avant cette étape demande une fois `GRANT syco_app TO syco_worker`, déjà présent dans `database/00_roles.sql` : sans lui, aucun export n'aboutit. Les tâches abandonnées se lisent avec `php artisan queue:failed`.
+
 ## Base de données
 
 1. Créer les rôles avec `00_roles.sql`, puis fixer leurs mots de passe avec `\password`.
