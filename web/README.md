@@ -1,6 +1,6 @@
 # Site web SYCO
 
-Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation), messagerie. En français et en anglais.
+Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation), messagerie, notifications et diffusion d'alertes. En français et en anglais.
 
 ## Lancer
 
@@ -38,5 +38,6 @@ psql -U postgres -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
 - L'éditeur saisit du texte simple. Un gras ou une liste venus d'une autre application s'affichent, mais deviennent du texte simple si l'on corrige le rapport ici.
 - Un envoi de fichier (`lib/uploads.ts`) vit hors de React : il continue quand on change de page. Un rechargement l'arrête, et rajouter le même fichier le reprend.
 - Le temps réel (`lib/realtime.tsx`) ne transporte que des signaux. La liste des conversations (`lib/chat.ts`) fait foi : elle se relit au signal, ou toutes les 15 secondes sans temps réel, et la conversation ouverte la suit.
+- Une notification se relit au signal `notifications.updated`. Ouvrir une conversation ou un rapport la marque lue ; une instruction ou une alerte se lit sur place.
 - Un message écrit part hors de React, dans l'ordre, et repart avec le même identifiant après une coupure.
 - L'API donne l'adresse complète d'un fichier. Le site n'en garde que le chemin, pour rester sur sa propre origine.

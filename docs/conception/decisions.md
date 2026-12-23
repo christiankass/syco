@@ -77,6 +77,18 @@ Choix faits pendant le développement, à confirmer avec le COUSP :
 - Un message envoyé ne se modifie pas et ne s'efface pas.
 - L'expéditeur voit combien de personnes ont lu son message.
 
+## Notifications
+
+À confirmer avec le COUSP :
+
+- L'agent dont le rapport manque est prévenu à l'heure de rappel de son organisation, une fois par jour. Une personne indisponible ne l'est pas. À l'heure limite, le chef d'équipe apprend combien de rapports manquent.
+- Une conversation n'a qu'une notification non lue à la fois, et ne fait sonner le téléphone que toutes les 2 minutes au plus. Un message important, urgent ou critique sonne toujours.
+- Une conversation en sourdine ne prévient que pour un message urgent ou critique.
+- Une instruction ou une alerte demande la permission `alerts.publish`. Elle vise des organisations, réduites si besoin à des services, des équipes et des zones. Seul un partenaire dont l'accord permet la messagerie peut être visé.
+- Une alerte critique reste en tête de l'écran jusqu'à sa lecture.
+- L'écran verrouillé ne montre que le type et le niveau, par exemple « Message urgent ».
+- Une notification est effacée après 90 jours. Le message, le rapport et la trace de l'alerte dans le journal d'audit restent.
+
 ## Règles laissées à l'application
 
 La base ne vérifie pas la portée des rôles (équipe, service), les rubriques obligatoires, ni les droits d'administration d'un groupe. Le serveur Laravel doit les contrôler et les tester.
