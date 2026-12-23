@@ -1,0 +1,29 @@
+import type { NextConfig } from "next";
+
+// En production, Nginx envoie déjà /api et /sanctum à Laravel. Ailleurs, Next.js les relaie :
+// le navigateur ne voit qu'une seule origine, ce qu'exige le cookie de session.
+const api = process.env.API_ORIGIN ?? "http://localhost:8000";
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  turbopack: {
+    rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
+  },
+  async rewrites() {
+    return ["/api/:path*", "/sanctum/:path*"].map((source) => ({ source, destination: `${api}${source}` }));
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

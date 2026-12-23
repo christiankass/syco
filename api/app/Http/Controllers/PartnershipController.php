@@ -4,10 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Models\Partnership;
-use App\Services\Presenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** La base limite la lecture aux deux parties, et l'écriture au coordinateur. */
@@ -68,12 +66,12 @@ class PartnershipController extends Controller
      */
     private function format(array $list): array
     {
-        $approvers = DB::table('users')->whereIn('id', array_filter(array_column($list, 'approved_by')))->get(['id', 'first_name', 'last_name'])->keyBy('id');
+        $approvers = $this->present->people(array_column($list, 'approved_by'));
         $today = $this->context->organization->today();
 
         return array_map(fn (Partnership $p) => ['id' => $p->id] + $p->only(self::FIELDS) + [
             'is_active' => $p->starts_on <= $today && ($p->ends_on === null || $p->ends_on >= $today),
-            'approved_by' => ($a = $approvers[$p->approved_by ?? ''] ?? null) ? ['id' => $a->id, 'name' => Presenter::fullName($a)] : null,
+            'approved_by' => $approvers[$p->approved_by ?? ''] ?? null,
         ], $list);
     }
 }

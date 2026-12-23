@@ -20,7 +20,7 @@ class StructureController extends Controller
     public function departments(): JsonResponse
     {
         return response()->json($this->page(Department::query()->orderBy('name')->orderBy('id'),
-            fn (array $list) => array_map(fn (Department $d) => $d->only(self::DEPARTMENT), $list)));
+            $this->formatDepartments(...)));
     }
 
     public function storeDepartment(Request $request): JsonResponse
@@ -78,7 +78,7 @@ class StructureController extends Controller
             }
         }
 
-        return $this->save($department, 'department', $data, $status, fn () => $department->only(self::DEPARTMENT));
+        return $this->save($department, 'department', $data, $status, fn () => $this->formatDepartments([$department])[0]);
     }
 
     private function saveTeam(Request $request, Team $team, int $status): JsonResponse
@@ -108,6 +108,17 @@ class StructureController extends Controller
     }
 
     /**
+     * @param  list<Department>  $departments
+     * @return list<array<string, mixed>>
+     */
+    private function formatDepartments(array $departments): array
+    {
+        $managers = $this->present->people(array_column($departments, 'manager_id'));
+
+        return array_map(fn (Department $d) => $d->only(self::DEPARTMENT) + ['manager' => $managers[$d->manager_id ?? ''] ?? null], $departments);
+    }
+
+    /**
      * @param  list<Team>  $teams
      * @return list<array<string, mixed>>
      */
@@ -120,6 +131,9 @@ class StructureController extends Controller
             ->where(fn ($q) => $q->whereNull('a.ends_on')->orWhere('a.ends_on', '>=', $today))
             ->groupBy('a.team_id')->selectRaw('a.team_id, count(DISTINCT a.user_id) AS agents')->pluck('agents', 'team_id');
 
-        return array_map(fn (Team $t) => $t->only(self::TEAM) + ['agent_count' => (int) ($counts[$t->id] ?? 0)], $teams);
+        $leaders = $this->present->people(array_column($teams, 'leader_id'));
+
+        return array_map(fn (Team $t) => $t->only(self::TEAM)
+            + ['agent_count' => (int) ($counts[$t->id] ?? 0), 'leader' => $leaders[$t->leader_id ?? ''] ?? null], $teams);
     }
 }
