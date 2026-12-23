@@ -2,7 +2,7 @@ import type { TextStyle } from "react-native";
 
 /** Couleurs des maquettes validées, identiques au site web. */
 export const colors = {
-  brand: "#0A58CA", brandDark: "#08468F", brandTint: "#EEF4FF",
+  brand: "#0A58CA", brandDark: "#08468F", brandTint: "#EEF4FF", brandDeep: "#06336B", signal: "#FFC53D",
   ink: "#101828", body: "#344054", muted: "#475467",
   line: "#EAECF0", edge: "#D0D5DD", canvas: "#F9FAFB", white: "#FFFFFF",
   ok: "#067647", okTint: "#ECFDF3", warn: "#B54708", warnTint: "#FFFAEB", bad: "#B42318", badTint: "#FEF3F2", badEdge: "#FDA29B",

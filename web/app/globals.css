@@ -5,6 +5,8 @@
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --color-brand: #0a58ca;
   --color-brand-dark: #08468f;
+  --color-brand-deep: #06336b;
+  --color-signal: #ffc53d;
   --color-brand-tint: #eef4ff;
   --color-ink: #101828;
   --color-body: #344054;
@@ -37,5 +39,60 @@
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand;
+  }
+}
+
+/* Pages d'avant la connexion. Sans animation, le réseau reste dessiné, immobile. */
+@layer components {
+  .signal {
+    opacity: 0;
+    stroke-dasharray: 3 200;
+  }
+  .wave {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+    .signal {
+      animation: signal 6s ease-in-out infinite;
+    }
+    .wave {
+      animation: wave 4s ease-out infinite;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes signal {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+  6%,
+  30% {
+    opacity: 1;
+  }
+  36%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -88;
+  }
+}
+@keyframes wave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
   }
 }

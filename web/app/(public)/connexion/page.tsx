@@ -42,7 +42,7 @@ export default function SignInPage() {
     <>
       {query.has("expiree") && <Notice tone="info">{t("login.expired")}</Notice>}
       <Card>
-        <h1 className="sr-only">{title}</h1>
+        <h1 className="mb-4 text-xl">{title}</h1>
         <Form key="password" wide submitLabel={t("login.submit")} onSave={async (values) => {
           const result = await call(api.POST("/auth/session", { body: { email: values.text("email"), password: values.raw("password") } }));
           if ("challenge" in result) setChallenge(result.challenge);
