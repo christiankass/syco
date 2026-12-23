@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExportButtons } from "@/components/export";
 import { Field, Select } from "@/components/form";
 import { Guard } from "@/components/guard";
 import { Button, Card, Loading, PageHeader, Table } from "@/components/ui";
@@ -25,7 +26,7 @@ function Audit() {
   const { items, error, mutate, more, isLoadingMore } = usePages("audit", filters, (cursor) => call(api.GET("/audit-logs", { params: { query: { ...filters, cursor } } })));
   return (
     <>
-      <PageHeader title={t("nav.audit")} subtitle={t("audit.subtitle")} />
+      <PageHeader title={t("nav.audit")} subtitle={t("audit.subtitle")}><ExportButtons kind="audit_log" filters={filters} /></PageHeader>
       <div className="grid gap-3 sm:grid-cols-3">
         <Select compact name="action" label={t("audit.action")} value={filters.action ?? ""} onChange={(event) => set("action", event.target.value)}>
           <option value="">{t("audit.all")}</option>
@@ -84,6 +85,7 @@ function show(name: string, value: unknown, t: Translate, locale: Locale): strin
   if (name === "starts_on" || name === "ends_on") return formatDay(String(value), locale);
   if (name === "roles" && Array.isArray(value)) return (value as RoleAssignment[]).map(({ role }) => t(`role.${role}`)).join(", ") || t("app.none");
   if (name === "shared_from_status") return t(value === "validated" ? "agreement.from.validated" : "agreement.from.submitted");
+  if (name === "kind") return t(`export.kind.${value as "report"}`);
   if (name === "type") return t(value === "service" ? "structure.type.service" : "structure.type.direction");
   return String(value);
 }

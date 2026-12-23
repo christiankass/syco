@@ -6,3 +6,5 @@
 CREATE ROLE syco_owner  LOGIN NOSUPERUSER;
 CREATE ROLE syco_app    LOGIN NOSUPERUSER NOBYPASSRLS;
 CREATE ROLE syco_worker LOGIN NOSUPERUSER BYPASSRLS;
+-- Une tâche qui lit pour une personne (export) reprend les droits du site, isolation comprise
+GRANT syco_app TO syco_worker;

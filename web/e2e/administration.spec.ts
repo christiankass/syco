@@ -23,7 +23,7 @@ test("le premier administrateur choisit son mot de passe et active le second fac
   await expect(admin.getByText("Adresse e-mail, mot de passe ou code incorrect")).toBeVisible();
   await signIn(admin, "admin@example.org");
   secret = await enableTwoFactor(admin);
-  await expect(admin.getByRole("heading", { name: "Rapports à valider" })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: /^Situation/ })).toBeVisible();
 
   await choosePasswordTwice();
 });
@@ -155,7 +155,7 @@ test("l’administrateur partenaire ne voit que son organisation", async () => {
   await choosePassword(agent, mailedLink("samuel@example.org"));
   await signIn(agent, "samuel@example.org");
   await enableTwoFactor(agent);
-  await expect(agent.getByRole("heading", { name: "Rapports", exact: true })).toBeVisible();
+  await expect(agent.getByRole("heading", { name: /^Situation/ })).toBeVisible();
   await agent.getByRole("link", { name: "Utilisateurs" }).click();
   await expect(agent.getByRole("heading", { name: "Utilisateurs" })).toBeVisible();
   await expect(agent.getByRole("row")).toHaveCount(2);
@@ -187,7 +187,7 @@ test("une adresse extérieure n’est jamais suivie après la connexion", async 
   await agent.getByLabel("Adresse électronique").fill("grace@example.org");
   await agent.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
   await agent.getByRole("button", { name: "Se connecter" }).click();
-  await expect(agent).toHaveURL(/localhost:\d+\/(rapports|validation)?$/);
+  await expect(agent).toHaveURL(/localhost:\d+\/(tableau-de-bord|rapports|validation)?$/);
 });
 
 test("aucune erreur de page ni de politique de sécurité", () => {

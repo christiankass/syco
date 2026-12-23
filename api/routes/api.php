@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NotificationController;
@@ -142,7 +143,11 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'context'])->group(function (
 
         Route::get('/sync/bootstrap', [SyncController::class, 'bootstrap']);
         Route::get('/sync/changes', [SyncController::class, 'changes']);
+        Route::get('/dashboard', [DashboardController::class, 'show'])->middleware('permission:dashboard.view');
         Route::get('/dashboard/missing-reports', [DashboardController::class, 'missingReports'])->middleware('permission:dashboard.view');
+
+        Route::post('/exports', [ExportController::class, 'store'])->middleware('permission:reports.export');
+        Route::get('/exports/{id}', [ExportController::class, 'show']);
 
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.view');
     });

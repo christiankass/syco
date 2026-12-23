@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Field, Select } from "@/components/form";
 import { Guard } from "@/components/guard";
@@ -20,7 +20,6 @@ export default function UsersPage() {
 function Users() {
   const { t, locale } = useI18n();
   const { me, can } = useSession();
-  const router = useRouter();
   const query = useSearchParams();
   const own = me.active_organization;
   const organizations = useOrganizations(can("organizations.manage")).data;
@@ -34,7 +33,7 @@ function Users() {
     if (value) next.set(name, value);
     else next.delete(name);
     if (name === "organisation") next.delete("role"); // les rôles diffèrent selon le type d'organisation
-    router.replace(`/utilisateurs?${next}`, { scroll: false });
+    window.history.replaceState(null, "", `/utilisateurs?${next}`); // aussitôt : deux filtres changés coup sur coup sont gardés
   }
 
   const [text, setText] = useState(query.get("q") ?? "");
@@ -44,7 +43,7 @@ function Users() {
       if (wanted !== (new URLSearchParams(window.location.search).get("q") ?? "")) filter("q", wanted);
     }, 300);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seule la saisie relance la recherche
+     
   }, [text]);
 
   const state = query.get("etat");

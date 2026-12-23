@@ -68,7 +68,7 @@ async function send(request: Request): Promise<Response> {
   return fetch(retry);
 }
 
-export const api = createClient<paths>({ baseUrl: "/api/v1", fetch: send, headers: { Accept: "application/json" } });
+export const api = createClient<paths>({ baseUrl: "/api/v1", fetch: send, headers: { Accept: "application/json" }, querySerializer: { array: { style: "form", explode: false } } });
 api.use(session);
 
 /** Renvoie les données, ou lève un ApiProblem. */

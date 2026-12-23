@@ -15,8 +15,11 @@ import { TwoFactorSetup } from "./two-factor";
 import { Card, Notice, PageHeader, TextLink } from "./ui";
 
 export const sections: { href: string; label: MessageKey; icon: IconName; permissions: string[] }[] = [
+  { href: "/tableau-de-bord", label: "nav.dashboard", icon: "home", permissions: ["dashboard.view"] },
   { href: "/validation", label: "nav.review", icon: "review", permissions: ["reports.validate"] },
   { href: "/rapports", label: "nav.reports", icon: "report", permissions: ["reports.write", "reports.view", "reports.validate"] },
+  { href: "/archives", label: "nav.archives", icon: "archive", permissions: ["reports.view"] },
+  { href: "/statistiques", label: "nav.statistics", icon: "chart", permissions: ["dashboard.view"] },
   { href: "/messagerie", label: "nav.chat", icon: "chat", permissions: [] },
   { href: "/notifications", label: "nav.notifications", icon: "bell", permissions: [] },
   { href: "/organisations", label: "nav.organizations", icon: "organization", permissions: ["organizations.manage"] },
@@ -43,7 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <a href="#contenu" className="sr-only z-20 rounded-lg bg-white px-4 py-3 font-semibold text-brand focus:not-sr-only focus:fixed focus:top-2 focus:left-2">{t("app.skip")}</a>
-      <aside className="border-line bg-white px-3 max-lg:border-b lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-58 lg:flex-none lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-r lg:py-5">
+      <aside className="border-line print:hidden bg-white px-3 max-lg:border-b lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-58 lg:flex-none lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-r lg:py-5">
         <div className="flex items-center justify-between px-3 max-lg:min-h-14">
           <div>
             <p className="text-xl font-bold text-ink">SYCO</p>
@@ -77,7 +80,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main id="contenu" className="flex min-w-0 flex-1 flex-col gap-5 p-4 sm:px-8 sm:py-6">
-        {locked ? <RequiredTwoFactor /> : <>{path !== "/notifications" && <CriticalAlerts />}{children}</>}
+        {locked ? <RequiredTwoFactor /> : <>{path !== "/notifications" && <div className="contents print:hidden"><CriticalAlerts /></div>}{children}</>}
       </main>
     </div>
   );

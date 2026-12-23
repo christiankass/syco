@@ -119,10 +119,19 @@ class MediaFiles
             throw new ApiException(409, $file->upload_status === 'rejected' ? 'MEDIA_REJECTED' : 'MEDIA_NOT_READY');
         }
         $small = $variant === 'thumbnail';
-        $path = $small ? $file->thumbnail_path ?? throw ApiException::notFound() : $file->storage_path;
+
+        return self::sign($small ? $file->thumbnail_path ?? throw ApiException::notFound() : $file->storage_path, $small ? 'image/jpeg' : $file->mime_type, $file->original_name);
+    }
+
+    /**
+     * Adresse chiffrée d'un fichier du disque « media ». L'appelant a déjà contrôlé les droits.
+     *
+     * @return array{url: string, expires_at: string}
+     */
+    public static function sign(string $path, string $mime, string $name): array
+    {
         $expires = now()->addMinutes(self::LINK_MINUTES);
-        $token = Crypt::encryptString((string) json_encode(['use' => 'media', 'path' => $path, 'mime' => $small ? 'image/jpeg' : $file->mime_type,
-            'name' => $file->original_name, 'until' => $expires->timestamp]));
+        $token = Crypt::encryptString((string) json_encode(['use' => 'media', 'path' => $path, 'mime' => $mime, 'name' => $name, 'until' => $expires->timestamp]));
 
         return ['url' => url('/api/v1/files/'.strtr(rtrim($token, '='), '+/', '-_')), 'expires_at' => $expires->utc()->toIso8601ZuluString()];
     }

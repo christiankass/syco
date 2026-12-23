@@ -25,7 +25,10 @@ test.beforeAll(async ({ browser }) => {
     page.on("console", (message) => { if (/Content Security Policy|hydrat/i.test(message.text())) refused.push(message.text()); });
   }
   await signIn(agent, "nadia@example.org");
+  const online = leader.waitForEvent("websocket", (socket) => socket.url().includes("/app/")).then((socket) => socket.waitForEvent("framereceived", (frame) => String(frame.payload).includes("subscription_succeeded")));
   await signIn(leader, "victor@example.org");
+  await online;
+  artisan("tinker", "--execute", "Cache::forget('realtime.online');");   // la liste des personnes en ligne est gardée 10 secondes
   await agent.getByRole("link", { name: "Messagerie" }).click();
   await leader.getByRole("link", { name: "Messagerie" }).click();
 });

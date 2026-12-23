@@ -55,6 +55,7 @@ return [
         'message_media' => 'Ce fichier est introuvable.',
         'message_reply' => 'Le message cité est introuvable.',
         'no_recipient' => 'Personne ne correspond à ce choix.',
+        'export_size' => 'Ce choix donne :count lignes, pour :max au plus. Réduisez la période, ou choisissez Excel.',
         'cursor' => 'Cette page n\'existe plus. Reprenez au début.',
     ],
 ];

@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { Confirm, Form, TextArea } from "@/components/form";
+import { ExportButtons } from "@/components/export";
 import { NoAccess } from "@/components/guard";
 import { ReportBody, ReportHistory, StatusBadge } from "@/components/report";
 import { Button, ButtonLink, Card, Detail, Loading, Modal, Notice, PageHeader } from "@/components/ui";
@@ -38,6 +39,7 @@ export default function ReportPage() {
       <PageHeader title={report.reference ?? t("report.title", { date: day })} back={{ href: "/rapports", label: t("nav.reports") }}
         subtitle={`${t("report.byline", { author: report.author.name, organization: report.organization.name })} · ${t("report.title", { date: day }).toLowerCase()}`}>
         <span className="flex items-center"><StatusBadge status={report.status} /></span>
+        <ExportButtons kind="report" formats={["pdf"]} reportId={id} />
         {mine && report.status === "draft" && <Button variant="danger" onClick={() => setAsking("delete")}>{t("report.delete")}</Button>}
         {editable && <ButtonLink href={`/rapports/${id}/modifier`} variant="primary" icon="edit">{t(report.status === "draft" ? "report.edit" : "report.correct")}</ButtonLink>}
         {waiting?.data.some((item) => item.id === id) && <ButtonLink href={`/validation?rapport=${id}`} variant="primary" icon="review">{t("report.review")}</ButtonLink>}
