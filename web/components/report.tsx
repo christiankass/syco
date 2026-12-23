@@ -6,6 +6,7 @@ import { formatMoment } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { blocks, type Block } from "@/lib/rich-text";
 import { useSession } from "@/lib/session";
+import { AttachmentList } from "./attachments";
 import type { IconName } from "./icons";
 import { Badge, Card, Loading, type Tone } from "./ui";
 
@@ -53,7 +54,7 @@ export function ReportBody({ report }: { report: Report }) {
       {report.attachments.length > 0 && (
         <section>
           <h3>{t("report.attachments")}</h3>
-          <ul className="mt-1 list-disc pl-5 leading-relaxed">{report.attachments.map((item) => <li key={item.id}>{item.caption || item.media.original_name}</li>)}</ul>
+          <AttachmentList items={report.attachments} />
         </section>
       )}
     </div>

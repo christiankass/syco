@@ -60,6 +60,12 @@ Choix faits pendant le développement, à confirmer avec le COUSP :
 - Le titre de la mission est obligatoire à la soumission, comme les rubriques marquées obligatoires.
 - Publier un nouveau modèle ne change que les rapports de l'organisation. Les partenaires gardent le modèle commun.
 
+## Pièces jointes
+
+- Types acceptés : JPEG, PNG, WebP ; M4A, AAC, MP3, OGG, WAV ; PDF, Word, Excel, OpenDocument, texte et CSV. Les anciens formats `.doc` et `.xls`, qui peuvent contenir des macros sans que l'extension le montre, sont refusés.
+- Sur mobile, une photo est réduite à 2 048 pixels et perd sa position GPS. Ajoutée depuis le site, elle est gardée telle quelle. À confirmer avec le COUSP.
+- Un fichier envoyé mais joint à aucun rapport est effacé après 7 jours.
+
 ## Règles laissées à l'application
 
 La base ne vérifie pas la portée des rôles (équipe, service), les rubriques obligatoires, ni les droits d'administration d'un groupe. Le serveur Laravel doit les contrôler et les tester.

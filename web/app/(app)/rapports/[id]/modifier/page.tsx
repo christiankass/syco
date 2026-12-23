@@ -3,16 +3,18 @@
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { AttachmentEditor } from "@/components/attachments";
 import { Confirm, Field, FieldErrors, Select, TextArea } from "@/components/form";
 import { NoAccess } from "@/components/guard";
 import { StatusBadge } from "@/components/report";
 import { Button, ButtonLink, Card, Loading, Notice, PageHeader } from "@/components/ui";
-import { api, ApiProblem, call, syncHeaders, type Report, type ReportTemplate } from "@/lib/api";
+import { api, ApiProblem, call, syncHeaders, type Attachment, type Report, type ReportTemplate } from "@/lib/api";
 import { useReport, useZones } from "@/lib/data";
 import { formatDay, formatMoment } from "@/lib/format";
 import { problemText, useI18n } from "@/lib/i18n";
 import { toContent, toText } from "@/lib/rich-text";
 import { useSession } from "@/lib/session";
+import { useUploads } from "@/lib/uploads";
 
 export default function EditReportPage() {
   const { t } = useI18n();
@@ -28,11 +30,12 @@ export default function EditReportPage() {
   return <Editor key={id} initial={report} template={template.data} />;
 }
 
-type Draft = { mission_title: string; zone_id: string; location_name: string; sections: Record<string, string> };
+type Draft = { mission_title: string; zone_id: string; location_name: string; sections: Record<string, string>; attachments: Attachment[] };
 
 const read = (report: Report): Draft => ({
   mission_title: report.mission_title ?? "", zone_id: report.zone?.id ?? "", location_name: report.location_name ?? "",
   sections: Object.fromEntries(report.sections.map((section) => [section.section_key, toText(section.content)])),
+  attachments: report.attachments,
 });
 
 const SAVE_AFTER = 1500;
@@ -79,7 +82,7 @@ function Editor({ initial, template }: { initial: Report; template: ReportTempla
           base_version: current.version, report_date: initial.report_date, template_id: initial.template_id, mission_title: sent.mission_title,
           zone_id: sent.zone_id || null, location_name: sent.location_name || null,
           sections: keys.current.map((key) => ({ section_key: key, content: toContent(sent.sections[key] ?? "") })),
-          attachments: initial.attachments.map(({ id, media_id, section_key, caption, position }) => ({ id, media_id, section_key, caption, position })),
+          attachments: sent.attachments.map(({ id, media_id, section_key, caption }, position) => ({ id, media_id, section_key, caption: caption || null, position })),
         } }));
         current.dirty = current.draft !== sent;
         setDirty(current.dirty);
@@ -128,6 +131,9 @@ function Editor({ initial, template }: { initial: Report; template: ReportTempla
     document.getElementsByName(refused.current)[0]?.focus();
     refused.current = undefined;
   }, [asking]);
+
+  const uploads = useUploads();
+  const arrived = draft.attachments.every(({ media }) => (uploads.get(media.id)?.media ?? media).upload_status === "ready");
 
   const errors = problem instanceof ApiProblem ? problem.errors : {};
   const conflict = problem instanceof ApiProblem && problem.code === "REPORT_VERSION_CONFLICT" ? problem.conflict.current : undefined;
@@ -192,6 +198,7 @@ function Editor({ initial, template }: { initial: Report; template: ReportTempla
           </div>
         </Card>
       </FieldErrors>
+      <AttachmentEditor items={draft.attachments} onChange={(edit) => change({ ...latest.current.draft, attachments: edit(latest.current.draft.attachments) })} onAdded={() => void save().catch(() => {})} />
       {conflict ? (
         <Notice tone="warn">
           <p className="font-semibold">{t("editor.conflict")}</p>
@@ -202,8 +209,9 @@ function Editor({ initial, template }: { initial: Report; template: ReportTempla
           </div>
         </Notice>
       ) : Boolean(problem) && <Notice tone="bad">{problemText(problem, t)}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={Boolean(conflict)} onClick={() => setAsking(true)}>{t("editor.submit")}</Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="primary" disabled={Boolean(conflict) || !arrived} onClick={() => setAsking(true)}>{t("editor.submit")}</Button>
+        {!arrived && <p className="text-muted">{t("attachment.wait")}</p>}
       </div>
       {asking && <Confirm title={t("editor.submit")} text={t("editor.submit.confirm")} variant="primary" onClose={() => setAsking(false)} onConfirm={submit} />}
     </div>

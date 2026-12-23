@@ -49,11 +49,7 @@ class ReportPresenter
                     ])->values()->all(),
                     'attachments' => ($attachments[$id] ?? new Collection)->map(fn ($a) => [
                         'id' => $a->id, 'media_id' => $a->media_file_id, 'section_key' => $a->section_key, 'caption' => $a->caption, 'position' => $a->position,
-                        'media' => [
-                            'id' => $a->media_file_id, 'kind' => $a->kind, 'original_name' => $a->original_name, 'mime_type' => $a->mime_type,
-                            'byte_size' => $a->byte_size, 'sha256' => $a->sha256, 'duration_ms' => $a->duration_ms, 'captured_at' => Presenter::time($a->captured_at),
-                            'received_bytes' => $a->received_bytes, 'upload_status' => $a->upload_status, 'has_thumbnail' => $a->thumbnail_path !== null,
-                        ],
+                        'media' => Presenter::media($a->media_file_id, $a),
                     ])->values()->all(),
                 ];
             }

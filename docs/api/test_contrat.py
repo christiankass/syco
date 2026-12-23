@@ -70,7 +70,8 @@ def test_erreurs_de_la_base_documentees():
 
 
 def test_acces_public_limite_a_la_connexion():
-    public = {p for p, _, o in OPS if o.get("security") == []}
+    # L'adresse d'un fichier est chiffrée et ne vaut que 5 minutes
+    public = {p for p, _, o in OPS if o.get("security") == []} - {"/files/{token}"}
     assert public == {"/auth/token", "/auth/session", "/auth/two-factor", "/auth/password/forgot", "/auth/password/reset"}
     for p, m, o in OPS:
         if o.get("security") != []:

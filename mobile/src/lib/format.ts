@@ -35,3 +35,10 @@ export const formatDay = (day: string, locale: Locale, weekday = false) =>
 /** Jours de lundi (1) à dimanche (7), en abrégé. */
 export const weekdayNames = (days: number[], locale: Locale) =>
   [...days].sort().map((day) => new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)))).join(", ");
+
+/** « 1,2 Mo ». */
+export function formatSize(bytes: number, locale: Locale): string {
+  const mega = bytes >= 1024 * 1024;
+  const value = String(mega ? Math.round((bytes / 1024 / 1024) * 10) / 10 : Math.max(1, Math.round(bytes / 1024)));
+  return locale === "fr" ? `${value.replace(".", ",")}\u00a0${mega ? "Mo" : "Ko"}` : `${value}\u00a0${mega ? "MB" : "KB"}`;
+}

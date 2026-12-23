@@ -15,7 +15,7 @@ jest.mock("expo-secure-store", () => {
     deleteItemAsync: async (key) => void vault.delete(key),
   };
 });
-jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID(), getRandomBytes: (size) => new Uint8Array(require("node:crypto").randomBytes(size)) }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID(), CryptoDigestAlgorithm: { SHA256: "SHA-256" }, digest: (name, bytes) => require("node:crypto").webcrypto.subtle.digest(name, bytes), getRandomBytes: (size) => new Uint8Array(require("node:crypto").randomBytes(size)) }));
 
 // La base du téléphone, avec le vrai SQLite de Node mais sans chiffrement. Elle survit aussi au redémarrage.
 jest.mock("expo-sqlite", () => {
@@ -39,7 +39,33 @@ jest.mock("expo-sqlite", () => {
     },
   };
 });
-jest.mock("expo-network", () => ({ addNetworkStateListener: () => ({ remove: () => {} }) }));
+jest.mock("expo-network", () => {
+  const network = { type: "CELLULAR" };
+  return { network, NetworkStateType: { WIFI: "WIFI" }, getNetworkStateAsync: async () => network, addNetworkStateListener: () => ({ remove: () => {} }) };
+});
+jest.mock("expo-file-system", () => require("./file-system"));
+
+// Appareil photo, galerie, documents et micro : chaque essai dit quels fichiers ils rendent.
+jest.mock("expo-image-picker", () => {
+  const picked = { photos: [], camera: true };
+  const answer = async () => ({ canceled: false, assets: picked.photos });
+  return { picked, requestCameraPermissionsAsync: async () => ({ granted: picked.camera }), launchCameraAsync: answer, launchImageLibraryAsync: answer };
+});
+jest.mock("expo-image-manipulator", () => ({
+  SaveFormat: { JPEG: "jpeg" },
+  ImageManipulator: { manipulate: (uri) => ({ resize: () => {}, renderAsync: async () => ({ saveAsync: async () => ({ uri }) }) }) },
+}));
+jest.mock("expo-document-picker", () => {
+  const picked = { documents: [] };
+  return { picked, getDocumentAsync: async () => ({ canceled: false, assets: picked.documents }) };
+});
+jest.mock("expo-audio", () => {
+  const recorder = { uri: null, prepareToRecordAsync: async () => {}, record: () => {}, stop: async () => {} };
+  return {
+    recorder, RecordingPresets: { HIGH_QUALITY: {} }, requestRecordingPermissionsAsync: async () => ({ granted: true }), setAudioModeAsync: async () => {},
+    useAudioRecorder: () => recorder, useAudioRecorderState: () => ({ durationMillis: 65_000 }),
+  };
+});
 jest.mock("expo-localization", () => ({ getLocales: () => [{ languageCode: "fr" }] }));
 jest.mock("@expo-google-fonts/inter/useFonts", () => ({ useFonts: () => [true, null] }));
 

@@ -1,6 +1,6 @@
 # Application mobile SYCO
 
-Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne. En français et en anglais.
+Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne, avec photos, audio et documents. En français et en anglais.
 
 ## Lancer
 
@@ -41,4 +41,8 @@ psql -U postgres -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
 - Une synchronisation envoie d'abord ce qui attend, puis lit les changements du serveur. La demande est enregistrée avec sa clé avant de partir : sans réponse, la même repart, donc jamais de doublon.
 - Un refus qui demande un choix (conflit de version, rapport déjà soumis, second rapport du jour) bloque ce rapport seulement, jusqu'à la décision de la personne.
 - L'envoi se fait tant que l'application est ouverte. L'envoi en arrière-plan reste à faire.
+- Une pièce jointe attend dans le dossier privé de l'application (`src/lib/files.ts`), protégé par le chiffrement du téléphone mais pas par la clé de la base. Une sauvegarde iCloud peut la contenir jusqu'à son envoi. Elle est effacée dès que le serveur l'a vérifiée.
+- Tous les textes partent avant les fichiers. Un fichier part par morceaux de 256 Ko, et reprend où le serveur s'est arrêté. Le rapport n'est soumis qu'avec tous ses fichiers.
+- L'option « Wi-Fi seulement » ne retient que les fichiers, et donc la soumission des rapports qui en ont.
+- `WRITE_EXTERNAL_STORAGE` reste permis : sans lui, l'appareil photo est refusé sur Android 8 et 9.
 - Dans les essais, le SQLite de Node remplace celui du téléphone, sans chiffrement.

@@ -3,6 +3,8 @@ import type { components } from "../../../web/lib/api-types"; // types seuls : r
 export type Schemas = components["schemas"];
 export type Me = Schemas["Me"];
 export type Report = Schemas["Report"];
+export type Attachment = Schemas["ReportAttachment"];
+export type Media = Schemas["Media"];
 export type ReportStatus = Schemas["ReportStatus"];
 export type ReportTemplate = Schemas["ReportTemplate"];
 export type Zone = Schemas["Zone"];
@@ -26,21 +28,26 @@ export class ApiProblem extends Error {
 
 const BASE = `${(process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "")}/api/v1`;
 const TIMEOUT = 20_000; // réseaux lents : au-delà, l'application se considère hors ligne
+const CHUNK_TIMEOUT = 60_000;
+
+/** L'API donne l'adresse complète d'un fichier : on garde celle du serveur réglé dans l'application. */
+export const fileUrl = (url: string) => BASE + url.slice(url.indexOf("/files/"));
 
 type Options = { token?: string | null; body?: object; language?: string; headers?: Record<string, string> };
 
 export async function request<T = void>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, { token, body, language, headers: extra }: Options = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...extra };
-  if (body) headers["Content-Type"] = "application/json";
+  const chunk = ArrayBuffer.isView(body);
+  if (body) headers["Content-Type"] = chunk ? "application/offset+octet-stream" : "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (language) headers["Accept-Language"] = language;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT);
+  const timer = setTimeout(() => controller.abort(), chunk ? CHUNK_TIMEOUT : TIMEOUT);
   let response: Response;
   let text: string;
   try {
-    response = await fetch(BASE + path, { method, headers, body: body && JSON.stringify(body), signal: controller.signal });
+    response = await fetch(BASE + path, { method, headers, body: chunk ? (body as Uint8Array<ArrayBuffer>) : body && JSON.stringify(body), signal: controller.signal });
     text = await response.text();
   } catch {
     throw new ApiProblem(0, "NETWORK");

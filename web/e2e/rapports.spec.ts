@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { artisan, PASSWORD, signIn } from "./helpers";
 
@@ -92,6 +93,36 @@ test("deux appareils : l’agent choisit le texte à garder", async () => {
   await other.close();
 });
 
+test("les pièces jointes partent par morceaux, reprennent après une coupure et s’ouvrent", async () => {
+  const photo = execFileSync("php", ["-r", "$i = imagecreatetruecolor(1500, 1000); for ($n = 0; $n < 1500000; $n++) imagesetpixel($i, $n % 1500, intdiv($n, 1500), mt_rand(0, 0xFFFFFF)); imagejpeg($i, null, 95);"], { maxBuffer: 20_000_000 });
+  expect(photo.length).toBeGreaterThan(1024 * 1024); // au moins deux morceaux
+  let chunks = 0;
+  await agent.route("**/api/v1/media/*", (route) => (route.request().method() === "PATCH" && ++chunks === 2 ? route.abort() : route.continue()));
+  const input = agent.locator("input[type=file]");
+  await input.setInputFiles([
+    { name: "registre.jpg", mimeType: "image/jpeg", buffer: photo },
+    { name: "cas.csv", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("centre;cas\nA;3\n") },
+    { name: "film.mp4", mimeType: "video/mp4", buffer: Buffer.from("x") },
+    { name: "faux.pdf", mimeType: "application/pdf", buffer: Buffer.from("pas un PDF") },
+  ]);
+  await expect(agent.getByText("« film.mp4 » : ce type de fichier n’est pas accepté.")).toBeVisible();
+  await expect(agent.getByText("Connexion coupée. L’envoi reprendra seul.")).toBeVisible();
+  await expect(agent.getByText("Fichier refusé au contrôle. Retirez-le.")).toBeVisible();
+  await expect(agent.getByRole("button", { name: "Soumettre le rapport" })).toBeDisabled();
+  await agent.getByRole("button", { name: "Retirer faux.pdf" }).click();
+  await agent.getByLabel("Légende de registre.jpg").fill("Registre du centre A");
+  await expect(agent.getByRole("button", { name: "Soumettre le rapport" })).toBeEnabled({ timeout: 15_000 });
+  expect(chunks).toBeGreaterThan(2);
+  await saved(agent);
+  await agent.unroute("**/api/v1/media/*");
+
+  await agent.reload();
+  await expect(agent.getByLabel("Légende de registre.jpg")).toHaveValue("Registre du centre A");
+  await expect(agent.getByLabel("Légende de cas.csv")).toBeVisible();
+  await agent.locator("input[type=file]").setInputFiles({ name: "copie.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(agent.getByRole("button", { name: /^Retirer/ })).toHaveCount(2); // même contenu : pas de doublon
+});
+
 test("le rapport soumis ne se modifie plus, et un second du même jour ouvre le premier", async () => {
   await submit(agent);
   await expect(agent.getByText("Soumis", { exact: true })).toBeVisible();
@@ -109,6 +140,11 @@ test("le chef d’équipe demande une correction, avec un motif obligatoire", as
   await leader.goto("/validation");
   await leader.getByRole("link", { name: /Aline Mbuyi/ }).click();
   await expect(leader.getByText("Visite de trois centres.")).toBeVisible();
+  await leader.getByRole("button", { name: "Ouvrir Registre du centre A" }).click();
+  const photo = leader.getByRole("dialog").getByRole("img");
+  await expect(photo).toBeVisible();
+  expect(await photo.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBe(1500);
+  await leader.getByRole("button", { name: "Fermer" }).click();
   await leader.getByRole("button", { name: "Demander une correction" }).click();
   await expect(leader.getByLabel("Observation pour l’agent")).toHaveAttribute("aria-invalid", "true");
   await leader.getByLabel("Observation pour l’agent").fill("Précisez le nombre de registres.");

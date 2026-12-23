@@ -31,7 +31,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_pgsql, redis
+          extensions: pdo_pgsql, redis, gd, exif, zip
           coverage: none
       - run: npm ci
       - name: Types à jour avec le contrat de l'API

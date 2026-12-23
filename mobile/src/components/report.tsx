@@ -24,7 +24,7 @@ export function ReportRow({ report, subtitle }: { report: LocalReport; subtitle?
   const router = useRouter();
   const day = formatDay(report.report_date, locale, true);
   return (
-    <Row title={day.charAt(0).toUpperCase() + day.slice(1)} subtitle={subtitle ?? (report.draft ? t("reports.local") : report.server?.reference ?? undefined)} aside={<ReportBadge report={report} />}
+    <Row title={day.charAt(0).toUpperCase() + day.slice(1)} subtitle={subtitle ?? (report.draft || report.files.length > 0 ? t("reports.local") : report.server?.reference ?? undefined)} aside={<ReportBadge report={report} />}
       onPress={() => router.push(`/rapports/${report.id}`)} />
   );
 }

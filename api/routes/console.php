@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\VerifyMedia;
+use App\Services\MediaFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
@@ -9,3 +11,10 @@ Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('02:00');
 // Réponses gardées pour les envois répétés : elles contiennent le texte des rapports
 Schedule::call(fn () => DB::table('sync_operations')->where('processed_at', '<', now()->subDays(30))->delete())
     ->name('syco:prune-sync-operations')->dailyAt('02:10')->onOneServer();
+
+// Vérification perdue ou antivirus arrêté : on la relance
+Schedule::call(fn () => DB::table('media_files')->where('upload_status', 'verifying')->get(['id', 'organization_id', 'owner_id'])
+    ->each(fn ($file) => VerifyMedia::dispatch($file->id, $file->organization_id, $file->owner_id)))
+    ->name('syco:retry-media')->everyFifteenMinutes()->onOneServer();
+
+Schedule::call(fn (MediaFiles $files) => $files->prune())->name('syco:prune-media')->dailyAt('02:20')->onOneServer();

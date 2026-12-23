@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { ReportStore, isUnsent } from "./report-store";
+import * as Network from "expo-network";
+import { ReportStore, type LocalReport } from "./report-store";
 import { useMe, useSession } from "./session";
 
 const Context = createContext<ReportStore | null>(null);
@@ -30,17 +31,20 @@ export function ReportsProvider({ fallback, children }: { fallback: (retry: () =
   useEffect(() => {
     if (loaded !== "yes") return;
     let pause: ReturnType<typeof setTimeout>;
-    let seen = store.read().reports;
+    // Seul ce que la personne écrit relance l'attente, pas l'avancée d'un envoi
+    const written = (reports: LocalReport[]) => reports.map((report) => report.revision).join();
+    let seen = written(store.read().reports);
     const changed = store.subscribe(() => {
-      const { reports, syncing } = store.read();
-      if (reports === seen || syncing) return;
-      seen = reports;
+      const now = written(store.read().reports);
+      if (now === seen) return;
+      seen = now;
       clearTimeout(pause);
-      if (reports.some((report) => isUnsent(report) && !report.problem)) pause = setTimeout(() => void store.sync(), PAUSE);
+      if (store.canSend()) pause = setTimeout(() => void store.sync(), PAUSE);
     });
-    const retry = setInterval(() => { if (store.read().reports.some(isUnsent)) void store.sync(); }, RETRY);
+    const retry = setInterval(() => { if (store.canSend()) void store.sync(); }, RETRY);
+    const wifi = Network.addNetworkStateListener(({ type }) => { if (type === Network.NetworkStateType.WIFI && store.read().wifiOnly) void store.sync(); });
     const active = AppState.addEventListener("change", (status) => { if (status === "active") void store.sync(); });
-    return () => { changed(); clearTimeout(pause); clearInterval(retry); active.remove(); };
+    return () => { changed(); clearTimeout(pause); clearInterval(retry); active.remove(); wifi.remove(); };
   }, [store, loaded]);
 
   if (loaded === "failed") return fallback(() => setAttempt(attempt + 1));

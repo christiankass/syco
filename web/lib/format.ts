@@ -54,3 +54,9 @@ const REGIONS = ["Africa/Kinshasa", "Africa/Lubumbashi"];
 
 /** Fuseaux proposés : ceux de la RDC d'abord. */
 export const timezones = () => [...REGIONS, ...Intl.supportedValuesOf("timeZone").filter((zone) => !REGIONS.includes(zone))];
+
+/** « 1,2 Mo ». */
+export function formatSize(bytes: number, locale: Locale): string {
+  const [value, unit] = bytes < 1024 * 1024 ? [Math.max(1, Math.round(bytes / 1024)), locale === "fr" ? "Ko" : "KB"] : [bytes / 1024 / 1024, locale === "fr" ? "Mo" : "MB"];
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)}\u00a0${unit}`;
+}
