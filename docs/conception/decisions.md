@@ -102,6 +102,15 @@ Choix faits pendant le développement, à confirmer avec le COUSP :
 - Un PDF de liste compte 1 000 lignes au plus, un fichier Excel 20 000. Le texte des rubriques n'est que dans Excel et dans le PDF d'un seul rapport.
 - Un rapport validé ou rejeté passe aux archives après le délai choisi par son organisation, compté depuis sa dernière modification. Sans délai choisi, rien n'est archivé. Un rapport archivé ne se rouvre plus.
 
+## Import et conservation
+
+À confirmer avec le COUSP :
+
+- Une liste d'utilisateurs s'importe en entier ou pas du tout. Elle ne donne que les rôles agent de terrain, chef d'équipe, responsable de service et observateur. Les rôles d'administration se donnent un par un.
+- L'affectation importée commence le jour même, avec un rapport attendu du lundi au vendredi.
+- La liste des provinces et des zones de santé est commune à toutes les organisations. Seul un administrateur du COUSP la modifie. Un import ajoute ou renomme, sans jamais retirer.
+- Une organisation peut fixer une durée de conservation en années. Chaque nuit, ses rapports validés, rejetés ou archivés plus anciens sont effacés définitivement ; leurs fichiers suivent. Le journal d'audit garde le nombre de rapports effacés. Sans durée choisie, rien n'est effacé. Les sauvegardes gardent une copie jusqu'à 12 mois de plus.
+
 ## Règles laissées à l'application
 
 La base ne vérifie pas la portée des rôles (équipe, service), les rubriques obligatoires, ni les droits d'administration d'un groupe. Le serveur Laravel doit les contrôler et les tester.

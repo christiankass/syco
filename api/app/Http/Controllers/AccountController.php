@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
 use App\Services\Accounts;
+use App\Services\UserImport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -51,6 +52,14 @@ class AccountController extends Controller
         });
 
         return response()->json($user, 201);
+    }
+
+    /** Une liste enregistrée en CSV. `dry_run` la contrôle sans rien créer. */
+    public function import(Request $request, UserImport $import): JsonResponse
+    {
+        $data = $request->validate(['content' => 'required|string|max:1000000', 'dry_run' => 'required|boolean', 'organization_id' => 'uuid']);
+
+        return response()->json($this->context->within($data['organization_id'] ?? null, fn () => $import->run($data['content'], $data['dry_run'])));
     }
 
     public function show(string $id): JsonResponse

@@ -36,4 +36,7 @@ Schedule::call(fn (Exports $exports) => $exports->prune())->name('syco:prune-exp
 // Chaque organisation choisit après combien de jours un rapport traité passe aux archives
 Schedule::call(fn (Reports $reports) => $reports->archive())->name('syco:archive-reports')->dailyAt('01:30')->onOneServer();
 
+// Après l'archivage. Seulement pour les organisations qui ont choisi une durée de conservation
+Schedule::call(fn (Reports $reports) => $reports->purge())->name('syco:purge-reports')->dailyAt('01:40')->onOneServer();
+
 Schedule::command('queue:prune-failed --hours=336')->daily()->onOneServer();

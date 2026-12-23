@@ -1,6 +1,6 @@
 # Site web SYCO
 
-Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation), messagerie, notifications et diffusion d'alertes. En français et en anglais.
+Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs (dont l'import d'une liste), zones de santé, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation), messagerie, notifications et diffusion d'alertes. En français et en anglais.
 
 ## Lancer
 

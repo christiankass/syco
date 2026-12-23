@@ -76,11 +76,13 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'context'])->group(function (
             Route::post('/teams', 'storeTeam')->middleware('permission:structures.manage');
             Route::put('/teams/{id}', 'updateTeam')->middleware('permission:structures.manage');
             Route::get('/zones', 'zones');
+            Route::post('/zones/import', 'importZones')->middleware('permission:organizations.manage');
         });
 
         Route::controller(AccountController::class)->group(function () {
             Route::get('/users', 'index')->middleware('permission:users.manage');
             Route::post('/users', 'store')->middleware('permission:users.manage');
+            Route::post('/users/import', 'import')->middleware('permission:users.manage');
             Route::get('/users/{id}', 'show')->middleware('permission:users.manage');
             Route::patch('/users/{id}', 'update')->middleware('permission:users.manage');
             Route::delete('/users/{id}/two-factor', 'resetTwoFactor')->middleware('permission:users.manage');

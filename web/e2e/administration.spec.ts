@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { choosePassword, code, enableTwoFactor, mailedLink, PASSWORD, readInstallLink, signIn } from "./helpers";
 
@@ -122,6 +123,33 @@ test("un agent est invité, affecté, puis se connecte sans droit d’administra
   await expect(agent.getByRole("link", { name: "Utilisateurs" })).toHaveCount(0);
   await agent.goto("/utilisateurs");
   await expect(agent.getByText("vous n’y avez pas accès")).toBeVisible();
+});
+
+test("une liste d’utilisateurs est contrôlée, corrigée, puis importée", async () => {
+  await admin.goto("/parametres");
+  await admin.getByRole("link", { name: "Zones de santé" }).click();
+  const zones = (text: string) => admin.getByLabel("Fichier CSV").setInputFiles({ name: "liste.csv", mimeType: "text/csv", buffer: Buffer.from(text, "latin1") });
+  await zones("Code;Nom;Type;Province\r\nKG;Kongo é;Province;\r\n");
+  await admin.getByRole("button", { name: "Vérifier la liste" }).click();
+  await expect(admin.getByText("Zones à ajouter : 1.")).toBeVisible();
+  await admin.getByRole("button", { name: "Importer la liste" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Importer la liste" }).click();
+  await expect(admin.getByRole("row", { name: /Kongo é/ })).toBeVisible();
+
+  await admin.getByRole("link", { name: "Utilisateurs" }).click();
+  await admin.getByRole("link", { name: "Importer une liste" }).click();
+  const [model] = await Promise.all([admin.waitForEvent("download"), admin.getByRole("button", { name: "Télécharger le modèle" }).click()]);
+  const titles = readFileSync(await model.path(), "utf8").split("\r\n")[0];
+  const choose = (line: string) => admin.getByLabel("Fichier CSV").setInputFiles({ name: "liste.csv", mimeType: "text/csv", buffer: Buffer.from(`${titles}\r\n${line}\r\n`) });
+  await choose("Hervé;Mukendi;;herve@example.org;;;;;;Équipe inconnue;Kongo é");
+  await admin.getByRole("button", { name: "Vérifier la liste" }).click();
+  await expect(admin.getByRole("row", { name: /^2 Équipe/ })).toContainText("introuvable");
+  await choose("Hervé;Mukendi;;herve@example.org;;;;;;Surveillance 2;Kongo é");
+  await admin.getByRole("button", { name: "Vérifier la liste" }).click();
+  await admin.getByRole("button", { name: "Importer la liste" }).click();
+  await admin.getByRole("dialog").getByRole("button", { name: "Importer la liste" }).click();
+  await expect(admin.getByText("Comptes créés : 1.")).toBeVisible();
+  expect(mailedLink("herve@example.org")).toContain("token");
 });
 
 test("un rôle change de portée, et la recherche retrouve la personne", async () => {

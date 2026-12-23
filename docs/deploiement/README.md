@@ -63,7 +63,7 @@ Avec un seul serveur de chaque type, une panne matérielle interrompt le service
 |---|---|---|
 | `nginx` | HTTPS, en-têtes de sécurité, limites de débit | Envoie `/app` à Reverb avec `Upgrade` et `Connection`. Ne transmet pas `/apps`, réservé à l'API |
 | `web` | Next.js | Aucun secret côté navigateur |
-| `api` | Laravel, PHP-FPM | Compte `syco_app` |
+| `api` | Laravel, PHP-FPM | Compte `syco_app`. Laisser le compilateur JIT de PHP éteint (`opcache.jit=disable`) : il a fait tomber PHP 8.3 pendant les essais |
 | `reverb` | WebSocket (`php artisan reverb:start`) | `REVERB_APP_SECRET` propre à chaque environnement. Extension `ext-uv` et limite de fichiers ouverts relevée au-delà d'environ 1 000 connexions |
 | `worker` | Files, signaux temps réel, notifications, exports, images | Compte `syco_worker`, jamais exposé |
 | `scheduler` | Rappels, archivage, nettoyage | Une seule instance |
@@ -109,6 +109,7 @@ Les exports PDF et Excel sont dans le dossier `exports/` du même espace et sont
 - Le serveur de production peut ajouter des sauvegardes au second site, mais pas les effacer.
 - Les clés de chiffrement sont gardées hors des serveurs, par deux personnes.
 - Chaque mois, une restauration complète est faite en recette isolée, puis effacée. Une sauvegarde jamais restaurée ne compte pas.
+- `database/verifier_restauration.sh` compare la base restaurée à l'original, ligne par ligne.
 - Le test de restauration contrôle le nombre de rapports et l'empreinte SHA-256 d'un échantillon de fichiers.
 
 pgBackRest a annoncé son arrêt en avril 2026, puis sa reprise en mai avec plusieurs entreprises. Il est actif, avec une version publiée le 21 décembre 2026. Barman et WAL-G restent des solutions de repli.

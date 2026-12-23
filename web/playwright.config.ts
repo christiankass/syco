@@ -13,7 +13,8 @@ export default defineConfig({
   use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${webPort}`, locale: "fr-FR", screenshot: "only-on-failure" },
   webServer: [
     {
-      command: `php -S 127.0.0.1:${apiPort} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
+      // Sans le compilateur JIT de PHP, actif chez GitHub : il fait parfois tomber le serveur pendant une requête
+      command: `php -d opcache.jit=disable -S 127.0.0.1:${apiPort} ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
       cwd: "../api/public",
       env: { ...apiEnv, PHP_CLI_SERVER_WORKERS: "4" },
       url: `${apiOrigin}/up`,

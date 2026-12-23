@@ -28,6 +28,23 @@ class Reports
     }
 
     /**
+     * Efface les rapports traités plus anciens que la durée de conservation de leur organisation, avec leurs rubriques et leur historique.
+     * Leurs fichiers partent ensuite avec MediaFiles::prune(). Le journal garde le nombre de rapports effacés, sans leur contenu.
+     */
+    public function purge(): void
+    {
+        DB::transaction(function () {
+            DB::statement("SELECT set_config('app.purge', 'on', true)");
+            DB::statement("WITH gone AS (DELETE FROM daily_reports r USING organizations o
+                WHERE o.id = r.organization_id AND r.status IN ('validated', 'rejected', 'archived')
+                  AND r.report_date < current_date - make_interval(years => (o.settings->>'retention_years')::int)
+                RETURNING r.organization_id, r.report_date)
+                INSERT INTO audit_logs (organization_id, action, entity_type, entity_id, new_values)
+                SELECT organization_id, 'report.purged', 'organization', organization_id, jsonb_build_object('reports', count(*), 'until', max(report_date)) FROM gone GROUP BY organization_id");
+        });
+    }
+
+    /**
      * @param  array<string, mixed>  $data  entrée déjà validée
      * @param  array<string, mixed>  $documents  texte de chaque rubrique, tel que reçu
      * @return bool vrai si le rapport vient d'être créé

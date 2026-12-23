@@ -6,6 +6,7 @@ use App\Jobs\BuildExport;
 use App\Services\Exports;
 use App\Services\Reports;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -182,5 +183,15 @@ class DashboardTest extends TestCase
         $this->assertSame('archived', $status());
         $this->assertSame(1, $this->dashboard($this->managerToken)['totals']['validated']);
         $this->api('GET', '/reports?status=archived', token: $this->managerToken)->assertOk()->assertJsonCount(1, 'data');
+
+        // Durée de conservation : rien sans choix de l'organisation, ni avant l'échéance
+        $this->asWorker(fn () => app(Reports::class)->purge());
+        $this->owner('organizations')->update(['settings' => json_encode(['retention_years' => 5])]);
+        $this->asWorker(fn () => app(Reports::class)->purge());
+        $this->assertSame(1, $this->owner('daily_reports')->count());
+        DB::connection('owner')->unprepared("ALTER TABLE daily_reports DISABLE TRIGGER USER; UPDATE daily_reports SET report_date = report_date - interval '6 years'; ALTER TABLE daily_reports ENABLE TRIGGER USER");
+        $this->assertThrows(fn () => $this->owner('daily_reports')->delete(), QueryException::class);   // le compte seul ne suffit pas
+        $this->asWorker(fn () => app(Reports::class)->purge());
+        $this->assertSame([0, 0, 1], [$this->owner('daily_reports')->count(), $this->owner('report_sections')->count(), $this->audited('report.purged')]);
     }
 }

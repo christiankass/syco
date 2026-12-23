@@ -20,4 +20,5 @@ Système de Coordination Opérationnelle : plateforme web et mobile de reporting
 | Rapports hors ligne : application mobile | Développé |
 | Pièces jointes et messagerie : serveur, site web, application mobile | Développé |
 | Notifications : serveur, site web, application mobile | Développé ; l'envoi vers les téléphones attend les comptes Firebase et Apple |
-| Tableaux de bord, statistiques, archives, exports PDF et Excel (serveur et site) | Fait |
+| Tableaux de bord, statistiques, archives, exports PDF et Excel (serveur et site) | Développé |
+| Tests fonctionnels et de sécurité, import d'utilisateurs et de zones | Fait ; voir le [dossier de recette](docs/recette/README.md) |

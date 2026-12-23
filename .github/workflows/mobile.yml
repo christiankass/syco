@@ -39,6 +39,8 @@ jobs:
           extensions: pdo_pgsql, redis, gd, exif, zip
           coverage: none
       - run: npm ci
+      # Les alertes connues touchent des outils de compilation, absents de l'application : docs/recette/README.md
+      - run: npm audit --omit=dev --audit-level=critical
       - run: npm run lint -- --max-warnings 0
       - run: npm run typecheck
       - run: composer install --no-interaction --prefer-dist
