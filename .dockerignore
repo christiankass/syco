@@ -16,4 +16,5 @@ api/storage/app/*
 api/storage/framework/*/*
 api/bootstrap/cache/*
 web/e2e
+web/playwright.config.ts
 web/test-results
