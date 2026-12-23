@@ -1,0 +1,25 @@
+name: Schéma PostgreSQL
+on:
+  pull_request:
+    paths: ['database/**', '.github/workflows/schema.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      PGHOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          psql -U postgres -v ON_ERROR_STOP=1 -f database/00_roles.sql -c 'CREATE DATABASE syco OWNER syco_owner'
+          psql -U syco_owner -d syco -v ON_ERROR_STOP=1 -f database/01_schema.sql -f database/02_reference_data.sql
+      - run: pip install 'psycopg[binary]' pytest
+      - run: SYCO_DSN="host=localhost dbname=syco" pytest database/tests
