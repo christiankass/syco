@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState } from "react-native";
 import { ChatStore } from "./chat-store";
+import { useNotices } from "./notices";
 import { listen } from "./realtime";
 import { useReports } from "./reports";
 import { useMe, useSession } from "./session";
@@ -14,6 +15,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const { send, offline } = useSession();
   const { store: reports } = useReports();
+  const { store: notices } = useNotices();
   const [store] = useState(() => new ChatStore(me, send, () => reports.read().wifiOnly));
   const { loaded } = useSyncExternalStore(store.subscribe, store.read);
   const [active, setActive] = useState(AppState.currentState !== "background");
@@ -29,24 +31,27 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
     return () => change.remove();
   }, []);
   useEffect(() => {
-    if (loaded) void store.follow(me).then(() => { if (!offline && active) void store.sync(); });
+    if (loaded) void store.follow(me).then(() => { if (!offline && active) { void store.sync(); void notices.refresh(); } });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- le reste du profil ne change rien ici
-  }, [store, loaded, offline, active, organization]);
+  }, [store, notices, loaded, offline, active, organization]);
 
   useEffect(() => {
     if (!loaded || offline || !active) return;
     const close = listen(`presence-user.${me.id}.${organization}`, send, {
       onLive: (now) => {
         setLive(now);
-        if (now) void store.sync(); // rattrape ce qui est arrivé pendant la coupure
+        if (!now) return;
+        void store.sync(); // rattrape ce qui est arrivé pendant la coupure
+        void notices.refresh();
       },
       onSignal: (event, data) => {
-        if (event === "receipts.updated") store.receipt(data);
-        else void store.sync();
+        if (event === "receipts.updated") return store.receipt(data);
+        if (event !== "notifications.updated") void store.sync();
+        if (event === "message.created" || event === "notifications.updated") void notices.refresh();
       },
     });
     return () => { close(); setLive(false); };
-  }, [store, loaded, offline, active, me.id, organization, send]);
+  }, [store, notices, loaded, offline, active, me.id, organization, send]);
 
   useEffect(() => {
     if (!loaded || !active) return;
@@ -55,9 +60,10 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
       if (live && !store.canSend() && Date.now() - last < POLL_LIVE) return;
       last = Date.now();
       void store.sync();
+      void notices.refresh();
     }, POLL);
     return () => clearInterval(timer);
-  }, [store, loaded, active, live]);
+  }, [store, notices, loaded, active, live]);
 
   return <Context value={store}>{children}</Context>;
 }

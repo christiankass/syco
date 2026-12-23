@@ -8,6 +8,9 @@ import { useSession } from "@/lib/session";
 import { colors, type } from "@/lib/theme";
 import { Icon, type IconName } from "./icon";
 
+/** Bandeau commun à tous les écrans connectés. */
+export const ScreenAlert = createContext<ReactNode>(null);
+
 type ScreenProps = { title: string; subtitle?: string; back?: boolean; action?: ReactNode; onRefresh?: () => Promise<unknown>; footer?: ReactNode; /** Le contenu défile lui-même. */ fixed?: boolean; children: ReactNode };
 
 /** Écran connecté : en-tête, bandeau hors ligne, contenu défilant. */
@@ -15,6 +18,7 @@ export function Screen({ title, subtitle, back, action, onRefresh, footer, fixed
   const { t } = useI18n();
   const { offline } = useSession();
   const router = useRouter();
+  const alert = useContext(ScreenAlert);
   const [refreshing, setRefreshing] = useState(false);
   const pull = onRefresh && (
     <RefreshControl refreshing={refreshing} tintColor={colors.brand} onRefresh={() => {
@@ -36,6 +40,7 @@ export function Screen({ title, subtitle, back, action, onRefresh, footer, fixed
         </View>
         {action}
       </View>
+      {alert}
       {offline && (
         <View accessibilityLiveRegion="polite" style={styles.offline}>
           <Icon name="offline" size={18} color={colors.warn} />
@@ -191,6 +196,7 @@ export const styles = StyleSheet.create({
   header: { flex: 1, backgroundColor: colors.white },
   bar: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.line },
   round: { width: 48, height: 48, alignItems: "center", justifyContent: "center", marginLeft: -12 },
+  count: { position: "absolute", top: 4, right: 2, minWidth: 18, alignItems: "center", borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.brand },
   offline: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.warnTint },
   offlineText: { flex: 1, color: colors.warn, fontFamily: type.strong.fontFamily },
   canvas: { flex: 1, backgroundColor: colors.canvas },

@@ -67,6 +67,28 @@ jest.mock("expo-audio", () => {
     useAudioRecorder: () => recorder, useAudioRecorderState: () => ({ durationMillis: 65_000 }),
   };
 });
+// Les alertes du téléphone : chaque essai dit ce que la personne autorise, et quelle alerte elle touche.
+jest.mock("expo-constants", () => {
+  const actual = jest.requireActual("expo-constants");
+  const { expo } = require("../app.json");
+  return { ...actual, __esModule: true, default: Object.create(actual.default, { expoConfig: { value: { ...expo, extra: { push: ["ios", "android"] } } } }) };
+});
+jest.mock("expo-notifications", () => {
+  const { useSyncExternalStore } = require("react");
+  const listeners = new Set();
+  const phone = {
+    permission: { granted: false, canAskAgain: true }, answer: { granted: true, canAskAgain: true }, token: "jeton-du-telephone", response: null, handler: null, dismissed: 0,
+    touch: (data) => { phone.response = data && { notification: { request: { content: { data } } } }; listeners.forEach((listener) => listener()); },
+  };
+  return {
+    phone, AndroidImportance: {}, setNotificationHandler: (handler) => { phone.handler = handler; }, setNotificationChannelAsync: async () => {},
+    getPermissionsAsync: async () => phone.permission, requestPermissionsAsync: async () => (phone.permission = phone.answer),
+    getDevicePushTokenAsync: async () => { if (!phone.token) throw new Error("Firebase absent"); return { data: phone.token }; },
+    addPushTokenListener: () => ({ remove: () => {} }), unregisterForNotificationsAsync: async () => {}, dismissAllNotificationsAsync: async () => void phone.dismissed++,
+    clearLastNotificationResponse: () => phone.touch(null),
+    useLastNotificationResponse: () => useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => phone.response),
+  };
+});
 jest.mock("expo-localization", () => ({ getLocales: () => [{ languageCode: "fr" }] }));
 jest.mock("@expo-google-fonts/inter/useFonts", () => ({ useFonts: () => [true, null] }));
 

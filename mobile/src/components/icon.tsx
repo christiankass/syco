@@ -6,6 +6,7 @@ const paths = {
   image: <><Rect x="3" y="4" width="18" height="16" rx="2" /><Circle cx="8.5" cy="9.5" r="1.5" /><Path d="M21 16l-5-5-9 9" /></>,
   attach: <Path d="M20 11.500l-8.300 8.300a5.300 5.300 0 0 1-7.500-7.500l8.600-8.600a3.500 3.500 0 0 1 5 5l-8.500 8.500a1.800 1.800 0 0 1-2.500-2.500l7.800-7.800" />,
   back: <Path d="M15 5l-7 7 7 7" />,
+  bell: <Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" />,
   chat: <Path d="M4 5h16v11H11l-5 4v-4H4z" />,
   check: <Path d="M4 12.500l5 5L20 6.500" />,
   clock: <><Circle cx="12" cy="12" r="9" /><Path d="M12 7v5l3 2" /></>,
