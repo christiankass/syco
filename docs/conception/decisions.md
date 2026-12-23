@@ -63,7 +63,7 @@ Choix faits pendant le développement, à confirmer avec le COUSP :
 ## Pièces jointes
 
 - Types acceptés : JPEG, PNG, WebP ; M4A, AAC, MP3, OGG, WAV ; PDF, Word, Excel, OpenDocument, texte et CSV. Les anciens formats `.doc` et `.xls`, qui peuvent contenir des macros sans que l'extension le montre, sont refusés.
-- La photo d'origine est gardée telle quelle, avec son éventuelle position GPS. À confirmer avec le COUSP.
+- Sur mobile, une photo est réduite à 2 048 pixels et perd sa position GPS. Ajoutée depuis le site, elle est gardée telle quelle. À confirmer avec le COUSP.
 - Un fichier envoyé mais joint à aucun rapport est effacé après 7 jours.
 
 ## Règles laissées à l'application

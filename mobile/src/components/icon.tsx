@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 const paths = {
+  audio: <><Path d="M9 18V5l10-2v13" /><Circle cx="6.5" cy="18" r="2.5" /><Circle cx="16.5" cy="16" r="2.5" /></>,
+  image: <><Rect x="3" y="4" width="18" height="16" rx="2" /><Circle cx="8.5" cy="9.5" r="1.5" /><Path d="M21 16l-5-5-9 9" /></>,
   back: <Path d="M15 5l-7 7 7 7" />,
   check: <Path d="M4 12.500l5 5L20 6.500" />,
   clock: <><Circle cx="12" cy="12" r="9" /><Path d="M12 7v5l3 2" /></>,

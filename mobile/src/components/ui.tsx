@@ -168,7 +168,7 @@ export function Field({ name, label, hint, secureTextEntry, multiline, ...input 
   return (
     <View style={styles.field}>
       <Text style={type.strong}>{label}</Text>
-      <TextInput {...input} multiline={multiline} secureTextEntry={secureTextEntry && !visible} accessibilityLabel={label} accessibilityHint={error ?? hint}
+      <TextInput {...input} multiline={multiline} secureTextEntry={secureTextEntry && !visible} accessibilityLabel={input.accessibilityLabel ?? label} accessibilityHint={error ?? hint}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} placeholderTextColor={colors.muted}
         style={[type.body, styles.input, multiline && styles.area, focused && styles.focused, error ? styles.invalid : null]} />
       {secureTextEntry && (

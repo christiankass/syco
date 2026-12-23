@@ -16,7 +16,7 @@ export const network = globalThis.fetch;
 export const start = () => render(<ExpoRoot context={getMockContext("./src/app")} location="/" />);
 export const see = (text: string | RegExp) => screen.findByText(text, {}, wait);
 export const press = async (name: string | RegExp) => fireEvent.press(await screen.findByRole("button", { name }, wait));
-export const fill = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label, {}, wait), text);
+export const fill = async (label: string | RegExp, text: string) => fireEvent.changeText(await screen.findByLabelText(label, {}, wait), text);
 
 export async function signIn(email: string, word = password) {
   await fill("Adresse électronique", email);

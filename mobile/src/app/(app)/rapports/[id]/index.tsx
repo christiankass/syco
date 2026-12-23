@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Text } from "react-native";
+import { Attachments } from "@/components/attachments";
 import { Icon } from "@/components/icon";
 import { ReportBadge } from "@/components/report";
 import { Button, Card, Detail, Field, List, Notice, Row, Screen, useSubmit } from "@/components/ui";
 import { formatDay } from "@/lib/format";
 import { problemText, useI18n } from "@/lib/i18n";
-import { headOf, isConflict, isEditable, sectionsOf, textOf, type LocalReport } from "@/lib/report-store";
+import { attachmentsOf, headOf, isConflict, isEditable, sectionsOf, textOf, type LocalReport } from "@/lib/report-store";
 import { useReports } from "@/lib/reports";
 import { colors, type } from "@/lib/theme";
 
@@ -53,8 +54,8 @@ function Content({ report }: { report: LocalReport }) {
   const { settings } = useReports();
   const { mission_title, zone_id, location_name } = headOf(report);
   const zone = settings?.zones.find((item) => item.id === zone_id)?.name ?? report.server?.zone?.name;
-  const files = report.server?.attachments ?? [];
   return (
+    <>
     <Card>
       <Detail label={t("report.mission")}>{mission_title}</Detail>
       {zone || location_name ? <Detail label={t("report.location")}>{[zone, location_name].filter(Boolean).join(", ")}</Detail> : null}
@@ -62,8 +63,9 @@ function Content({ report }: { report: LocalReport }) {
         const text = textOf(report, key);
         return text ? <Detail key={key} label={label}>{text}</Detail> : null;
       })}
-      {files.length > 0 && <Detail label={t("report.attachments")}>{files.map((file) => file.caption || file.media.original_name).join("\n")}</Detail>}
     </Card>
+    {attachmentsOf(report).length > 0 && <Card title={t("report.attachments")}><Attachments report={report} /></Card>}
+    </>
   );
 }
 
@@ -73,6 +75,9 @@ function Editor({ report, subtitle }: { report: LocalReport; subtitle: string })
   const router = useRouter();
   const removal = useSubmit();
   const [missing, setMissing] = useState<string[]>([]);
+  const [blocked, setBlocked] = useState(false);
+  const files = attachmentsOf(report);
+  const refused = report.files.some((file) => file.problem) || files.some(({ media }) => media.upload_status === "rejected");
   const { mission_title, zone_id, location_name } = headOf(report);
   const zones = settings?.zones ?? [];
   const sections = sectionsOf(report, settings?.template, locale).map((section) => ({ ...section, filled: textOf(report, section.key).trim() !== "" }));
@@ -80,7 +85,8 @@ function Editor({ report, subtitle }: { report: LocalReport; subtitle: string })
   function submit() {
     const gaps = [!mission_title.trim() && t("report.mission"), ...sections.map((section) => section.required && !section.filled && section.label)].filter((gap) => gap !== false);
     setMissing(gaps);
-    if (gaps.length > 0) return;
+    setBlocked(refused);
+    if (gaps.length > 0 || refused) return;
     Alert.alert(t("report.submit"), t("report.submit.confirm"), [{ text: t("app.cancel"), style: "cancel" }, { text: t("report.submit"), onPress: () => store.submit(report.id) }]);
   }
 
@@ -89,6 +95,7 @@ function Editor({ report, subtitle }: { report: LocalReport; subtitle: string })
       footer={!isConflict(report) && <Button variant="primary" label={t("report.submit")} onPress={submit} />}>
       <Alerts report={report} />
       {missing.length > 0 && <Notice tone="bad">{t("report.missing", { list: missing.join(", ") })}</Notice>}
+      {blocked && refused && <Notice tone="bad">{t("attachment.blocked")}</Notice>}
       <Field name="mission_title" label={t("report.mission")} maxLength={255} value={mission_title} onChangeText={(text) => store.edit(report.id, { mission_title: text })} />
       {zones.length > 0 && <List>{[<Row key="zone" title={t("report.zone")} subtitle={zones.find((zone) => zone.id === zone_id)?.name ?? t("report.no_zone")} aside={<Icon name="right" size={18} color={colors.muted} />} onPress={() => router.push(`/rapports/${report.id}/zone`)} />]}</List>}
       <Field name="location_name" label={t("report.location")} maxLength={255} value={location_name} onChangeText={(text) => store.edit(report.id, { location_name: text })} />
@@ -98,6 +105,8 @@ function Editor({ report, subtitle }: { report: LocalReport; subtitle: string })
             aside={<Text style={[type.small, filled ? { color: colors.ok } : required ? { color: colors.warn } : null]}>{t(filled ? "report.filled" : required ? "report.required" : "report.empty")}</Text>} />
         ))}
       </List>
+      <List>{[<Row key="files" title={t("report.attachments")} subtitle={files.length > 0 ? t("attachment.count", { count: files.length }) : t("attachment.none")}
+        aside={<Icon name="right" size={18} color={colors.muted} />} onPress={() => router.push(`/rapports/${report.id}/pieces`)} />]}</List>
       {(report.server?.status ?? "draft") === "draft" && (
         <>
           {removal.problem ? <Notice tone="bad">{problemText(removal.problem, t)}</Notice> : null}

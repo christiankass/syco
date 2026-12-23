@@ -1,5 +1,6 @@
 import * as Crypto from "expo-crypto";
 import * as SQLite from "expo-sqlite";
+import { eraseFiles } from "./files";
 import { clearDatabaseKey, databaseKey, saveDatabaseKey } from "./vault";
 
 /** Base locale chiffrée (SQLCipher). Sa clé est dans le coffre du téléphone. */
@@ -11,6 +12,7 @@ async function open() {
   if (!key) {
     // Sans clé, un ancien fichier est illisible
     await SQLite.deleteDatabaseAsync(FILE).catch(() => {});
+    eraseFiles();
     key = [...Crypto.getRandomBytes(32)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     await saveDatabaseKey(key);
   }
@@ -32,11 +34,12 @@ export function database() {
   return opened;
 }
 
-/** Efface tout ce que le téléphone a gardé, puis la clé. */
+/** Efface tout ce que le téléphone a gardé, fichiers compris, puis la clé. */
 export async function eraseDatabase() {
   const db = await opened?.catch(() => null);
   opened = null;
   await db?.closeAsync().catch(() => {});
   await clearDatabaseKey();
+  eraseFiles();
   await SQLite.deleteDatabaseAsync(FILE).catch(() => {}); // déjà absente
 }

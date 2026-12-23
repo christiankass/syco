@@ -24,7 +24,6 @@
       },
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
@@ -35,6 +34,21 @@
         "expo-secure-store",
         {
           "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SYCO ouvre vos photos pour les joindre à un rapport.",
+          "cameraPermission": "SYCO utilise l’appareil photo pour les photos que vous joignez à un rapport.",
+          "microphonePermission": "SYCO utilise le micro pour les enregistrements que vous joignez à un rapport."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SYCO utilise le micro pour les enregistrements que vous joignez à un rapport.",
+          "enableBackgroundPlayback": false
         }
       ],
       [
