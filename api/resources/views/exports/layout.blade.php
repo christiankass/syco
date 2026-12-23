@@ -19,7 +19,7 @@ table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
 .wide td { padding-top: 1mm; padding-bottom: 1mm; }
 th, td { text-align: left; vertical-align: top; padding: 1.4mm 2mm; border-bottom: .5pt solid #D0D5DD; }
 thead th { background: #EEF4FF; color: #08468F; }
-tr { page-break-inside: avoid; }
+tr, .whole { page-break-inside: avoid; }
 .about th { width: 45mm; color: #475467; font-weight: normal; }
 .about td { color: #101828; }
 .number { text-align: right; }
