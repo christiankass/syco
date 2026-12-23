@@ -15,6 +15,8 @@ export type Report = Schemas["Report"];
 export type ReportSummary = Schemas["ReportSummary"];
 export type ReportStatus = Schemas["ReportStatus"];
 export type ReportTemplate = Schemas["ReportTemplate"];
+export type Attachment = Schemas["ReportAttachment"];
+export type Media = Schemas["Media"];
 
 /** Erreur du serveur au format RFC 9457, ou panne de réseau (code NETWORK). */
 export class ApiProblem extends Error {
@@ -25,8 +27,8 @@ export class ApiProblem extends Error {
     readonly detail?: string,
     readonly errors: Record<string, string[]> = {},
     readonly retryAfter?: number,
-    /** Données jointes à un conflit sur un rapport. */
-    readonly conflict: { current?: Report; existing_report_id?: string } = {},
+    /** Données jointes à un conflit sur un rapport ou un fichier. */
+    readonly conflict: { current?: Report; existing_report_id?: string; received_bytes?: number } = {},
   ) {
     super(title);
   }
@@ -73,9 +75,9 @@ export async function call<T>(request: Promise<{ data?: T; error?: unknown; resp
   }
   const { data, error, response } = result;
   if (response.ok) return data as T;
-  const body = (typeof error === "object" && error !== null ? error : {}) as Partial<Schemas["Problem"]> & { errors?: Record<string, string[]>; current?: Report; existing_report_id?: string };
+  const body = (typeof error === "object" && error !== null ? error : {}) as Partial<Schemas["Problem"]> & { errors?: Record<string, string[]>; current?: Report; existing_report_id?: string; received_bytes?: number };
   throw new ApiProblem(response.status, body.code ?? "SERVER_ERROR", body.title ?? "", body.detail, body.errors,
-    Number(response.headers.get("Retry-After")) || undefined, { current: body.current, existing_report_id: body.existing_report_id });
+    Number(response.headers.get("Retry-After")) || undefined, { current: body.current, existing_report_id: body.existing_report_id, received_bytes: body.received_bytes });
 }
 
 const DEVICE = "syco:device";

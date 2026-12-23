@@ -1,6 +1,6 @@
 # Site web SYCO
 
-Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, validation). En français et en anglais.
+Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, pièces jointes, validation). En français et en anglais.
 
 ## Lancer
 
@@ -35,3 +35,5 @@ psql -U postgres -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
 - Tout texte affiché est dans `messages/fr.ts` et `messages/en.ts`.
 - Une écriture de rapport porte `syncHeaders()`, et l'éditeur envoie ses enregistrements un par un : deux envois simultanés se feraient conflit.
 - L'éditeur saisit du texte simple. Un gras ou une liste venus d'une autre application s'affichent, mais deviennent du texte simple si l'on corrige le rapport ici.
+- Un envoi de fichier (`lib/uploads.ts`) vit hors de React : il continue quand on change de page. Un rechargement l'arrête, et rajouter le même fichier le reprend.
+- L'API donne l'adresse complète d'un fichier. Le site n'en garde que le chemin, pour rester sur sa propre origine.
