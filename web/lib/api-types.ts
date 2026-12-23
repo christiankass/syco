@@ -740,7 +740,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Marquer des notifications comme lues */
+        /**
+         * Marquer des notifications comme lues
+         * @description `entity_id` ferme les notifications du rapport ou de la conversation que la personne vient d'ouvrir.
+         *     Lire une conversation jusqu'au bout (`/receipts`) ferme déjà la sienne.
+         */
         post: operations["markNotificationsRead"];
         delete?: never;
         options?: never;
@@ -1524,14 +1528,35 @@ export interface components {
             /** @enum {string} */
             type: "message.new" | "report.submitted" | "report.validated" | "report.returned" | "report.rejected" | "report.reminder" | "instruction.new" | "alert.operational";
             priority: components["schemas"]["Priority"];
-            entity_id?: components["schemas"]["Id"] | null;
-            title?: string;
+            /** @description Conversation, rapport, équipe ou diffusion */
+            entity_id: components["schemas"]["Id"] | null;
+            title: string;
             /** @description Absent des notifications push */
-            body?: string | null;
+            body: string | null;
+            /** @description Auteur et organisation, pour une instruction ou une alerte */
+            sender: string | null;
             /** Format: date-time */
-            read_at?: string | null;
+            read_at: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        AlertInput: {
+            /** @enum {string} */
+            type: "instruction.new" | "alert.operational";
+            priority?: components["schemas"]["Priority"];
+            title: string;
+            body: string;
+            /**
+             * @description Tous les membres des organisations choisies, la sienne à défaut. Une autre organisation doit avoir un accord de messagerie en cours.
+             *     Avec des services, des équipes ou des zones : seulement les personnes qui y sont affectées aujourd'hui, sous-services et sous-zones compris.
+             *     Un service ou une équipe suffit ; une zone s'ajoute comme condition.
+             */
+            audience: {
+                organization_ids?: components["schemas"]["Id"][];
+                department_ids?: components["schemas"]["Id"][];
+                team_ids?: components["schemas"]["Id"][];
+                zone_ids?: components["schemas"]["Id"][];
+            };
         };
         ReportCounts: {
             expected: number;
@@ -3355,6 +3380,7 @@ export interface operations {
         parameters: {
             query?: {
                 unread?: boolean;
+                category?: "messages" | "reports" | "alerts";
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -3394,6 +3420,8 @@ export interface operations {
                 } | {
                     /** @constant */
                     all: true;
+                } | {
+                    entity_id: components["schemas"]["Id"];
                 };
             };
         };
@@ -3406,6 +3434,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthenticated"];
+            422: components["responses"]["Invalid"];
         };
     };
     publishAlert: {
@@ -3417,19 +3446,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** @enum {string} */
-                    type: "instruction.new" | "alert.operational";
-                    priority?: components["schemas"]["Priority"];
-                    title: string;
-                    body: string;
-                    audience: {
-                        organization_ids?: components["schemas"]["Id"][];
-                        department_ids?: components["schemas"]["Id"][];
-                        team_ids?: components["schemas"]["Id"][];
-                        zone_ids?: components["schemas"]["Id"][];
-                    };
-                };
+                "application/json": components["schemas"]["AlertInput"];
             };
         };
         responses: {

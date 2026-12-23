@@ -11,6 +11,7 @@ import { api, ApiProblem, call, type Report } from "@/lib/api";
 import { usePages, useReport } from "@/lib/data";
 import { formatDay, formatMoment } from "@/lib/format";
 import { problemText, useI18n } from "@/lib/i18n";
+import { useSeen } from "@/lib/notifications";
 import { useSession } from "@/lib/session";
 
 export default function ReviewPage() {
@@ -66,6 +67,7 @@ type Choice = "start" | "approve" | "return" | "reject";
 function Decision({ id, onDone }: { id: string; onDone: (left: boolean) => Promise<void> }) {
   const { t, locale } = useI18n();
   const { data: report, error, mutate } = useReport(id);
+  useSeen(id, report !== undefined);
   const [comment, setComment] = useState("");
   const [pending, setPending] = useState<Choice>();
   const [problem, setProblem] = useState<unknown>();

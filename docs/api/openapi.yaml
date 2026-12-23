@@ -927,26 +927,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [type, title, body, audience]
-              properties:
-                type: { type: string, enum: [instruction.new, alert.operational] }
-                priority: { $ref: '#/components/schemas/Priority' }
-                title: { type: string, minLength: 1, maxLength: 150 }
-                body: { type: string, minLength: 1, maxLength: 4000 }
-                audience:
-                  type: object
-                  description: |
-                    Tous les membres des organisations choisies, la sienne à défaut. Une autre organisation doit avoir un accord de messagerie en cours.
-                    Avec des services, des équipes ou des zones : seulement les personnes qui y sont affectées aujourd'hui, sous-services et sous-zones compris.
-                    Un service ou une équipe suffit ; une zone s'ajoute comme condition.
-                  minProperties: 1
-                  properties:
-                    organization_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
-                    department_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
-                    team_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
-                    zone_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            schema: { $ref: '#/components/schemas/AlertInput' }
       responses:
         '202': { description: Diffusion lancée, content: { application/json: { schema: { type: object, required: [recipients], properties: { recipients: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
@@ -1862,6 +1843,26 @@ components:
         sender: { type: [string, 'null'], description: 'Auteur et organisation, pour une instruction ou une alerte' }
         read_at: { type: [string, 'null'], format: date-time }
         created_at: { type: string, format: date-time }
+    AlertInput:
+      type: object
+      required: [type, title, body, audience]
+      properties:
+        type: { type: string, enum: [instruction.new, alert.operational] }
+        priority: { $ref: '#/components/schemas/Priority' }
+        title: { type: string, minLength: 1, maxLength: 150 }
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        audience:
+          type: object
+          description: |
+            Tous les membres des organisations choisies, la sienne à défaut. Une autre organisation doit avoir un accord de messagerie en cours.
+            Avec des services, des équipes ou des zones : seulement les personnes qui y sont affectées aujourd'hui, sous-services et sous-zones compris.
+            Un service ou une équipe suffit ; une zone s'ajoute comme condition.
+          minProperties: 1
+          properties:
+            organization_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            department_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            team_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
+            zone_ids: { type: array, items: { $ref: '#/components/schemas/Id' } }
     ReportCounts:
       type: object
       required: [expected, submitted, pending, validated, correction_requested, rejected, missing]

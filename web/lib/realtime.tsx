@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { mutate } from "swr";
 import type Pusher from "pusher-js";
 import { api, call, type ConversationMember } from "./api";
+import { refreshNotifications } from "./notifications";
 import { useSession } from "./session";
 
 let live = false;
@@ -49,8 +50,16 @@ export function useRealtime(enabled: boolean) {
       channel.bind("pusher:subscription_succeeded", () => {
         setLive(true);
         void mutate("conversations"); // rattrape ce qui est arrivé pendant la coupure
+        refreshNotifications();
       });
-      channel.bind("message.created", () => void mutate("conversations"));
+      channel.bind("message.created", () => {
+        void mutate("conversations");
+        refreshNotifications();
+      });
+      channel.bind("notifications.updated", () => {
+        refreshNotifications();
+        void mutate((key) => Array.isArray(key) && key[0] === "report"); // une décision vient peut-être de changer le rapport affiché
+      });
       channel.bind("conversation.updated", ({ conversation_id }: { conversation_id: string }) => {
         void mutate("conversations");
         void mutate(["conversation", conversation_id]);

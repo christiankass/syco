@@ -11,6 +11,7 @@ import { api, call, syncHeaders } from "@/lib/api";
 import { useReport } from "@/lib/data";
 import { formatDay, formatMoment } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useSeen } from "@/lib/notifications";
 import { useSession } from "@/lib/session";
 
 export default function ReportPage() {
@@ -20,6 +21,7 @@ export default function ReportPage() {
   const { id } = useParams<{ id: string }>();
   const params = { path: { report_id: id } };
   const { data: report, error, mutate } = useReport(id);
+  useSeen(id, report !== undefined);
   const [asking, setAsking] = useState<"delete" | "reopen">();
   const mine = report?.author.id === me.id;
   const open = report?.status === "submitted" || report?.status === "in_review";
