@@ -10,7 +10,7 @@ import { useSession } from "@/lib/session";
 export default function HomePage() {
   const { can } = useSession();
   const router = useRouter();
-  const target = sections.find((section) => can(section.permission))?.href ?? "/profil";
+  const target = sections.find((section) => section.permissions.some(can))?.href ?? "/profil";
   useEffect(() => router.replace(target), [router, target]);
   return <Loading />;
 }

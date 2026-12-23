@@ -1,6 +1,6 @@
 # Site web SYCO
 
-Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit. En français et en anglais.
+Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit, rapports journaliers (recherche, rédaction, validation). En français et en anglais.
 
 ## Lancer
 
@@ -33,3 +33,5 @@ psql -U postgres -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
 - Masquer un bouton ne protège rien : c'est le serveur qui contrôle les droits.
 - Aucun attribut `style` : la politique de sécurité du contenu (`proxy.ts`) le bloque. Utiliser les classes Tailwind et les couleurs de `globals.css`.
 - Tout texte affiché est dans `messages/fr.ts` et `messages/en.ts`.
+- Une écriture de rapport porte `syncHeaders()`, et l'éditeur envoie ses enregistrements un par un : deux envois simultanés se feraient conflit.
+- L'éditeur saisit du texte simple. Un gras ou une liste venus d'une autre application s'affichent, mais deviennent du texte simple si l'on corrige le rapport ici.

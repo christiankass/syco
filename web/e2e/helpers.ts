@@ -1,9 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import * as OTPAuth from "otpauth";
+import { apiEnv } from "./environment";
 
 export const mailLog = "../api/storage/logs/laravel.log";
 export const PASSWORD = "une phrase facile à retenir";
+
+export const artisan = (...args: string[]) =>
+  execFileSync("php", ["artisan", ...args], { cwd: "../api", env: { ...process.env, ...apiEnv }, encoding: "utf8" });
 
 const installLink = "test-results/lien-installation.txt";
 export function saveInstallLink(link: string) {

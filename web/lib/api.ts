@@ -11,6 +11,10 @@ export type Team = Schemas["Team"];
 export type RoleAssignment = Schemas["RoleAssignment"];
 export type RoleCode = Schemas["RoleCode"];
 export type Ref = Schemas["Ref"];
+export type Report = Schemas["Report"];
+export type ReportSummary = Schemas["ReportSummary"];
+export type ReportStatus = Schemas["ReportStatus"];
+export type ReportTemplate = Schemas["ReportTemplate"];
 
 /** Erreur du serveur au format RFC 9457, ou panne de réseau (code NETWORK). */
 export class ApiProblem extends Error {
@@ -21,6 +25,8 @@ export class ApiProblem extends Error {
     readonly detail?: string,
     readonly errors: Record<string, string[]> = {},
     readonly retryAfter?: number,
+    /** Données jointes à un conflit sur un rapport. */
+    readonly conflict: { current?: Report; existing_report_id?: string } = {},
   ) {
     super(title);
   }
@@ -67,9 +73,18 @@ export async function call<T>(request: Promise<{ data?: T; error?: unknown; resp
   }
   const { data, error, response } = result;
   if (response.ok) return data as T;
-  const body = (typeof error === "object" && error !== null ? error : {}) as Partial<Schemas["Problem"]> & { errors?: Record<string, string[]> };
+  const body = (typeof error === "object" && error !== null ? error : {}) as Partial<Schemas["Problem"]> & { errors?: Record<string, string[]>; current?: Report; existing_report_id?: string };
   throw new ApiProblem(response.status, body.code ?? "SERVER_ERROR", body.title ?? "", body.detail, body.errors,
-    Number(response.headers.get("Retry-After")) || undefined);
+    Number(response.headers.get("Retry-After")) || undefined, { current: body.current, existing_report_id: body.existing_report_id });
+}
+
+const DEVICE = "syco:device";
+
+/** En-têtes d'une écriture de rapport : le serveur reconnaît un envoi répété à sa clé. */
+export function syncHeaders() {
+  let device = localStorage.getItem(DEVICE);
+  if (!device) localStorage.setItem(DEVICE, (device = crypto.randomUUID()));
+  return { "Idempotency-Key": crypto.randomUUID(), "X-Device-Id": device };
 }
 
 export type Page<T> = { data: T[]; next_cursor: string | null };

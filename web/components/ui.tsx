@@ -42,21 +42,22 @@ const tones = {
   warn: "bg-warn-tint text-warn",
   bad: "bg-bad-tint text-bad",
   neutral: "bg-neutral-tint text-body",
+  info: "bg-brand-tint text-brand-dark",
 };
 export type Tone = keyof typeof tones;
-const toneIcons: Record<Tone, IconName> = { ok: "check", warn: "clock", bad: "cross", neutral: "clock" };
+const toneIcons: Record<Tone, IconName> = { ok: "check", warn: "clock", bad: "cross", neutral: "clock", info: "clock" };
 
-export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Badge({ tone, icon = toneIcons[tone], children }: { tone: Tone; icon?: IconName; children: ReactNode }) {
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs leading-[18px] font-semibold whitespace-nowrap ${tones[tone]}`}>
-      <Icon name={toneIcons[tone]} size={12} />
+      <Icon name={icon} size={12} />
       {children}
     </span>
   );
 }
 
-export function Notice({ tone, children }: { tone: "ok" | "bad" | "info"; children: ReactNode }) {
-  const look = { ok: "bg-ok-tint text-ok", bad: "bg-bad-tint text-bad", info: "bg-brand-tint text-brand-dark" }[tone];
+export function Notice({ tone, children }: { tone: "ok" | "bad" | "info" | "warn"; children: ReactNode }) {
+  const look = { ok: "bg-ok-tint text-ok", bad: "bg-bad-tint text-bad", info: "bg-brand-tint text-brand-dark", warn: "bg-warn-tint text-warn" }[tone];
   return (
     <div role={tone === "bad" ? "alert" : "status"} className={`flex gap-3 rounded-xl px-4 py-3 leading-normal ${look}`}>
       <Icon name={tone === "ok" ? "check" : "warning"} size={20} />
