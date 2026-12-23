@@ -1,5 +1,5 @@
 export const fr = {
-  "app.tagline": "Rapports et communication du COUSP et de ses partenaires",
+  "app.tagline": "Système de Coordination Opérationnelle",
   "app.loading": "Chargement…",
   "app.save": "Enregistrer",
   "app.saved": "Modifications enregistrées.",

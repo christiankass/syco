@@ -60,6 +60,9 @@ test("un rapport soumis prévient aussitôt le chef d’équipe, puis se ferme �
 });
 
 test("l’agent apprend la décision et ouvre son rapport", async () => {
+  // Resté sur son rapport, l'agent lirait la notification dès son arrivée
+  await agent.getByRole("link", { name: "Notifications" }).click();
+  await expect(agent.getByText("Aucune notification.")).toBeVisible();
   await leader.getByLabel(/^Observation/).fill("Précisez les lieux.");
   await leader.getByRole("button", { name: "Demander une correction" }).click();
   await expect(agent.getByLabel("Notifications non lues : 1")).toBeVisible({ timeout: 5_000 });
