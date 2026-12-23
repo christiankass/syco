@@ -49,7 +49,7 @@ async function submit() {
 
 beforeEach(async () => {
   await clearPhone();
-  artisan("tinker", "--execute", "DB::connection('owner')->unprepared('TRUNCATE daily_reports, sync_operations CASCADE');");
+  artisan("tinker", "--execute", "DB::connection('owner')->unprepared('TRUNCATE daily_reports, sync_operations CASCADE'); Cache::flush();");
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 afterEach(async () => {
@@ -170,7 +170,7 @@ test("se déconnecter prévient des rapports non envoyés, puis efface la base",
   await press("Retour");
   await press("Profil");
   await press("Se déconnecter");
-  await waitFor(() => expect(alert().mock.lastCall?.[1]).toMatch(/^Attention : 1 rapport/), wait);
+  await waitFor(() => expect(alert().mock.lastCall?.[1]).toMatch(/^Attention : 1 élément/), wait);
   await confirm("Se déconnecter");
   await see("Mot de passe oublié");
   expect([...vault.keys()]).toEqual(["device"]);

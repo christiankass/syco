@@ -5,5 +5,6 @@ module.exports = class extends NativeEnvironment {
   constructor(...args) {
     super(...args);
     this.global.nodeFetch = fetch;
+    this.global.WebSocket = WebSocket; // pareil pour le temps réel
   }
 };

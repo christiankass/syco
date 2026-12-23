@@ -6,15 +6,22 @@ const dayOf = (date: Date, timezone: string) => {
 };
 
 /** « Aujourd’hui, 15 h 07 », dans le fuseau de l'organisation. */
-export function formatMoment(iso: string, timezone: string, locale: Locale, t: Translate): string {
+export const formatMoment = (iso: string, timezone: string, locale: Locale, t: Translate) => `${formatDate(iso, timezone, locale, t)}, ${formatTime(iso, timezone, locale)}`;
+
+/** « 15 h 07 ». */
+export function formatTime(iso: string, timezone: string, locale: Locale): string {
+  const [hours, minutes] = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).split(":");
+  return locale === "fr" ? `${hours}\u00a0h\u00a0${minutes}` : `${hours}:${minutes}`;
+}
+
+/** « Aujourd’hui », « Hier » ou « 21 décembre 2026 ». */
+export function formatDate(iso: string, timezone: string, locale: Locale, t: Translate): string {
   const date = new Date(iso);
-  const [hours, minutes] = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(date).split(":");
-  const time = locale === "fr" ? `${hours}\u00a0h\u00a0${minutes}` : `${hours}:${minutes}`;
   const day = dayOf(date, timezone);
   const now = Date.now();
-  if (day === dayOf(new Date(now), timezone)) return `${t("app.today")}, ${time}`;
-  if (day === dayOf(new Date(now - 86_400_000), timezone)) return `${t("app.yesterday")}, ${time}`;
-  return `${new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(date)}, ${time}`;
+  if (day === dayOf(new Date(now), timezone)) return t("app.today");
+  if (day === dayOf(new Date(now - 86_400_000), timezone)) return t("app.yesterday");
+  return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(date);
 }
 
 export const today = (timezone: string) => dayOf(new Date(), timezone);

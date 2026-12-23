@@ -47,7 +47,7 @@ async function submit() {
 
 beforeEach(async () => {
   await clearPhone();
-  artisan("tinker", "--execute", "DB::connection('owner')->unprepared('TRUNCATE daily_reports, media_files, sync_operations CASCADE');");
+  artisan("tinker", "--execute", "DB::connection('owner')->unprepared('TRUNCATE daily_reports, media_files, sync_operations CASCADE'); Cache::flush();");
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
   photos.photos = [{ uri: source("IMG_1.HEIC", image), fileName: "IMG_1.HEIC", width: 4000, height: 3000 }];
   photos.camera = true;

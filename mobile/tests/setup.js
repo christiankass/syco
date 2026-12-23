@@ -1,6 +1,7 @@
-const { origin } = require("./environment");
+const { origin, reverbPort } = require("./environment");
 
 process.env.EXPO_PUBLIC_API_URL = origin;
+process.env.EXPO_PUBLIC_REALTIME_URL = `http://127.0.0.1:${reverbPort}`;
 process.env.EXPO_ROUTER_IMPORT_MODE = "sync";
 Object.defineProperty(globalThis, "fetch", { value: globalThis.nodeFetch, writable: true, configurable: true });
 

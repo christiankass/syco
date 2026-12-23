@@ -2,10 +2,12 @@ const { execFileSync } = require("node:child_process");
 const { join } = require("node:path");
 
 const port = 8200;
+const reverbPort = 8280;
 
 /** Réglages du serveur Laravel pour ces essais. La base syco_mobile est effacée à chaque lancement. */
 const settings = {
   port,
+  reverbPort,
   origin: `http://127.0.0.1:${port}`,
   password: "une phrase facile à retenir",
   secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
@@ -20,6 +22,13 @@ const settings = {
     QUEUE_CONNECTION: "sync",
     MAIL_MAILER: "array",
     LOG_CHANNEL: "stderr",
+    BROADCAST_CONNECTION: "reverb",
+    REVERB_APP_ID: "syco",
+    REVERB_APP_KEY: "syco",
+    REVERB_APP_SECRET: "secret-des-essais",
+    REVERB_HOST: "127.0.0.1",
+    REVERB_PORT: String(reverbPort),
+    REVERB_SERVER_PORT: String(reverbPort),
     DB_DATABASE: "syco_mobile",
     DB_HOST: process.env.DB_HOST ?? "127.0.0.1",
     DB_PORT: process.env.DB_PORT ?? "5432",

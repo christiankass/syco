@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Icon } from "@/components/icon";
 import { Button, Card, Detail, Field, Fields, Notice, Screen, styles as ui, useSubmit } from "@/components/ui";
 import { ApiProblem, type Me } from "@/lib/api";
+import { useChats } from "@/lib/chats";
 import { problemText, useI18n } from "@/lib/i18n";
 import { isUnsent } from "@/lib/report-store";
 import { useReports } from "@/lib/reports";
@@ -15,7 +16,8 @@ export default function ProfileScreen() {
   const me = useMe();
   const { send, setMe, signOut, refresh, offline } = useSession();
   const { store, reports } = useReports();
-  const unsent = reports.filter(isUnsent).length;
+  const { store: chats, outgoing } = useChats();
+  const unsent = reports.filter(isUnsent).length + outgoing.filter((item) => item.written_at).length;
   const router = useRouter();
   const phone = useSubmit();
   const setting = useSubmit();
@@ -25,7 +27,7 @@ export default function ProfileScreen() {
   const name = `${me.first_name} ${me.last_name}`;
   const place = [me.active_organization.name, me.assignment?.department.name, me.assignment?.team?.name].filter(Boolean).join(", ");
   const change = (body: Partial<Me>) => setting.run(async () => setMe(await send<Me>("PATCH", "/me", body)));
-  const switchTo = (organization_id: string) => setting.run(() => store.alone(async () => setMe(await send<Me>("PUT", "/me/active-organization", { organization_id }))));
+  const switchTo = (organization_id: string) => setting.run(() => store.alone(() => chats.alone(async () => setMe(await send<Me>("PUT", "/me/active-organization", { organization_id })))));
   const network = setting.problem instanceof ApiProblem && setting.problem.code === "NETWORK";
 
   return (

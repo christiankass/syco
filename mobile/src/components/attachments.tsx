@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Attachment, Media } from "@/lib/api";
 import { fileUrl } from "@/lib/api";
-import { openFile, uriOf } from "@/lib/files";
+import { openFile, uriOf, type LocalFile } from "@/lib/files";
 import { formatSize } from "@/lib/format";
 import { useI18n, type Translate } from "@/lib/i18n";
-import { attachmentsOf, type LocalReport } from "@/lib/report-store";
 import { useReports } from "@/lib/reports";
 import { useSession } from "@/lib/session";
 import { colors, type } from "@/lib/theme";
@@ -39,8 +38,8 @@ function Preview({ media, local }: { media: Media; local?: string }) {
   );
 }
 
-function stateOf(report: LocalReport, { media }: Attachment, wifiOnly: boolean, size: string, t: Translate): string {
-  const file = report.files.find((item) => item.attachment.media_id === media.id);
+function stateOf(files: LocalFile[], { media }: Attachment, wifiOnly: boolean, size: string, t: Translate): string {
+  const file = files.find((item) => item.attachment.media_id === media.id);
   if (file?.problem) return t("attachment.refused", { text: file.problem });
   if (media.upload_status === "ready") return size;
   if (media.upload_status === "rejected") return t("attachment.rejected");
@@ -50,13 +49,13 @@ function stateOf(report: LocalReport, { media }: Attachment, wifiOnly: boolean, 
   return t(wifiOnly ? "attachment.wifi" : "attachment.waiting", { size });
 }
 
-/** Pièces jointes d'un rapport. Toucher un fichier l'ouvre avec une application du téléphone. */
-export function Attachments({ report, footer }: { report: LocalReport; footer?: (item: Attachment) => React.ReactNode }) {
+/** Pièces jointes d'un rapport ou d'un message, dont celles encore sur ce téléphone (`files`). Toucher un fichier l'ouvre avec une application du téléphone. */
+export function Attachments({ items, files = [], footer }: { items: Attachment[]; files?: LocalFile[]; footer?: (item: Attachment) => React.ReactNode }) {
   const { t, locale } = useI18n();
   const { wifiOnly } = useReports();
   const link = useLink();
   const [failed, setFailed] = useState(false);
-  const localOf = (item: Attachment) => report.files.find((file) => file.attachment.id === item.id);
+  const localOf = (item: Attachment) => files.find((file) => file.attachment.id === item.id);
 
   async function open(item: Attachment) {
     setFailed(false);
@@ -71,7 +70,7 @@ export function Attachments({ report, footer }: { report: LocalReport; footer?: 
   return (
     <View style={styles.list}>
       {failed && <Notice tone="bad">{t("attachment.open_failed")}</Notice>}
-      {attachmentsOf(report).map((item) => {
+      {items.map((item) => {
         const local = localOf(item);
         const { media } = item;
         const name = item.caption || media.original_name;
@@ -83,7 +82,7 @@ export function Attachments({ report, footer }: { report: LocalReport; footer?: 
               <Preview media={media} local={local && uriOf(local)} />
               <View style={ui.fill}>
                 <Text numberOfLines={2} style={type.strong}>{footer ? media.original_name : name}</Text>
-                <Text style={[type.small, bad && { color: colors.bad }]}>{stateOf(report, item, wifiOnly, formatSize(media.byte_size, locale), t)}</Text>
+                <Text style={[type.small, bad && { color: colors.bad }]}>{stateOf(files, item, wifiOnly, formatSize(media.byte_size, locale), t)}</Text>
               </View>
             </Pressable>
             {footer?.(item)}

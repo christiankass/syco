@@ -8,6 +8,11 @@ export type Media = Schemas["Media"];
 export type ReportStatus = Schemas["ReportStatus"];
 export type ReportTemplate = Schemas["ReportTemplate"];
 export type Zone = Schemas["Zone"];
+export type Person = Schemas["Person"];
+export type Conversation = Schemas["Conversation"];
+export type ConversationMember = Schemas["ConversationMember"];
+export type Message = Schemas["Message"];
+export type Priority = Message["priority"];
 export type SignInResult = Schemas["TokenResponse"] | Schemas["TwoFactorChallenge"];
 
 /** Erreur du serveur au format RFC 9457, ou absence de réponse (code NETWORK). */
@@ -27,6 +32,8 @@ export class ApiProblem extends Error {
 }
 
 const BASE = `${(process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "")}/api/v1`;
+/** Temps réel : la même adresse que l'API, sauf réglage contraire. */
+export const REALTIME = `${(process.env.EXPO_PUBLIC_REALTIME_URL || process.env.EXPO_PUBLIC_API_URL || "").replace(/\/$/, "").replace(/^http/, "ws")}/app/${process.env.EXPO_PUBLIC_REVERB_KEY || "syco"}`;
 const TIMEOUT = 20_000; // réseaux lents : au-delà, l'application se considère hors ligne
 const CHUNK_TIMEOUT = 60_000;
 
