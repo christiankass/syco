@@ -8,10 +8,10 @@ import { useSession } from "@/lib/session";
 import { colors, type } from "@/lib/theme";
 import { Icon, type IconName } from "./icon";
 
-type ScreenProps = { title: string; subtitle?: string; back?: boolean; action?: ReactNode; onRefresh?: () => Promise<unknown>; footer?: ReactNode; children: ReactNode };
+type ScreenProps = { title: string; subtitle?: string; back?: boolean; action?: ReactNode; onRefresh?: () => Promise<unknown>; footer?: ReactNode; /** Le contenu défile lui-même. */ fixed?: boolean; children: ReactNode };
 
 /** Écran connecté : en-tête, bandeau hors ligne, contenu défilant. */
-export function Screen({ title, subtitle, back, action, onRefresh, footer, children }: ScreenProps) {
+export function Screen({ title, subtitle, back, action, onRefresh, footer, fixed, children }: ScreenProps) {
   const { t } = useI18n();
   const { offline } = useSession();
   const router = useRouter();
@@ -43,7 +43,7 @@ export function Screen({ title, subtitle, back, action, onRefresh, footer, child
         </View>
       )}
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.canvas}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={pull}>{children}</ScrollView>
+        {fixed ? children : <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={pull}>{children}</ScrollView>}
         {footer && <SafeAreaView edges={["bottom"]} style={styles.footer}>{footer}</SafeAreaView>}
       </KeyboardAvoidingView>
     </SafeAreaView>

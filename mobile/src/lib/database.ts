@@ -21,6 +21,8 @@ async function open() {
   await db.execAsync(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS chats (id TEXT NOT NULL, user_id TEXT NOT NULL, organization_id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (id, user_id));
+    CREATE TABLE IF NOT EXISTS outgoing (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   return db;

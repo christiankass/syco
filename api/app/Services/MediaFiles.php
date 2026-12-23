@@ -96,7 +96,7 @@ class MediaFiles
         return $this->update($file, ['received_bytes' => $file->received_bytes, 'upload_status' => 'verifying']);
     }
 
-    /** Son propre fichier, ou celui d'un rapport lisible. */
+    /** Son propre fichier, celui d'un rapport lisible, ou celui d'une de ses conversations. */
     public function find(string $id): \stdClass
     {
         if ($own = $this->own($id)) {
@@ -167,6 +167,9 @@ class MediaFiles
 
     private function shared(string $id): ?\stdClass
     {
+        if (DB::table('message_attachments')->where('media_file_id', $id)->exists()) {   // la base n'en montre que ses conversations
+            return DB::table('media_files')->where('id', $id)->first();
+        }
         $reports = DB::table('report_attachments')->where('media_file_id', $id)->pluck('report_id');
 
         return $this->reports->readable()->whereIn('r.id', $reports)->exists() ? DB::table('media_files')->where('id', $id)->first() : null;

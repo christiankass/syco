@@ -64,7 +64,7 @@ function Content({ report }: { report: LocalReport }) {
         return text ? <Detail key={key} label={label}>{text}</Detail> : null;
       })}
     </Card>
-    {attachmentsOf(report).length > 0 && <Card title={t("report.attachments")}><Attachments report={report} /></Card>}
+    {attachmentsOf(report).length > 0 && <Card title={t("report.attachments")}><Attachments items={attachmentsOf(report)} files={report.files} /></Card>}
     </>
   );
 }

@@ -3,11 +3,10 @@ import * as Network from "expo-network";
 import type { SQLiteDatabase } from "expo-sqlite";
 import { ApiProblem, type Attachment, type Me, type Media, type Report, type ReportTemplate, type Schemas, type Zone } from "./api";
 import { database } from "./database";
-import { forget, readChunk, sweep, type LocalFile } from "./files";
+import { forget, sweep, type LocalFile } from "./files";
 import { addDays, today } from "./format";
 import { blocks, toContent, toText } from "./rich-text";
-import type { useSession } from "./session";
-import { deviceId } from "./vault";
+import { declare, isRefusal, sendNext, syncHeaders, type Send } from "./upload";
 
 /** Ce que la personne a écrit et que le serveur n'a pas encore. Seules les rubriques modifiées y figurent. */
 export type Draft = { mission_title: string; zone_id: string | null; location_name: string; sections: Record<string, string>; attachments?: Attachment[] };
@@ -38,15 +37,12 @@ export type LocalReport = {
 
 type Settings = { cursor: string; template: ReportTemplate; zones: Zone[]; synced_at: string };
 export type Snapshot = { reports: LocalReport[]; settings: Settings | null; syncing: boolean; wifiOnly: boolean };
-type Send = ReturnType<typeof useSession>["send"];
 type Bootstrap = { cursor: string; report_template: ReportTemplate; zones: Zone[]; reports: Report[] };
 type Changes = { cursor: string; has_more: boolean; reports: Report[]; report_template?: ReportTemplate | null };
 
 const KEPT_DAYS = 30;
 export const MAX_FILES = 50;
-const CHUNK = 256 * 1024; // une coupure ne fait perdre que peu
 const CHECKS = 5;
-const CHECK_EVERY = 1500;
 
 export const isEditable = (report: LocalReport) => !report.submitted_at && (!report.server || report.server.status === "draft" || report.server.status === "correction_requested");
 export const isUnsent = (report: LocalReport) => report.draft !== null || report.submitted_at !== null || report.files.length > 0;
@@ -114,7 +110,7 @@ export class ReportStore {
     this.db = await database();
     await this.db.runAsync(forgetOthers, this.me.id);
     const rows = await this.db.getAllAsync<{ value: string }>("SELECT value FROM reports WHERE user_id = ?", this.me.id);
-    const names = await this.db.getAllAsync<{ name: string }>("SELECT json_extract(file.value, '$.name') AS name FROM reports, json_each(reports.value, '$.files') AS file");
+    const names = await this.db.getAllAsync<{ name: string }>("SELECT json_extract(file.value, '$.name') AS name FROM (SELECT value FROM reports UNION ALL SELECT value FROM outgoing) AS kept, json_each(kept.value, '$.files') AS file");
     sweep(new Set(names.map(({ name }) => name)));
     const wifi = await this.db.getFirstAsync("SELECT value FROM settings WHERE key = ?", this.wifiKey());
     // Un rapport gardé par une version précédente n'a pas de liste de fichiers
@@ -219,7 +215,7 @@ export class ReportStore {
       const report = this.find(id);
       if (!report) return;
       if (report.server || report.pending) {
-        await this.send("DELETE", `/reports/${id}`, undefined, await this.headers(Crypto.randomUUID())).catch((problem: unknown) => {
+        await this.send("DELETE", `/reports/${id}`, undefined, await syncHeaders(Crypto.randomUUID())).catch((problem: unknown) => {
           if (!(problem instanceof ApiProblem && problem.status === 404)) throw problem;
         });
       }
@@ -278,11 +274,7 @@ export class ReportStore {
   /** Déclare les nouveaux fichiers, que le texte cite, puis envoie le texte et la soumission. */
   private async pushText(id: string) {
     for (const { attachment } of this.find(id)?.files.filter((file) => !file.declared && !file.problem) ?? []) {
-      const { id: media, kind, original_name, mime_type, byte_size, sha256, duration_ms, captured_at } = attachment.media;
-      await this.fileStep(id, media, async () => {
-        const known = await this.send<Media>("POST", "/media", { id: media, kind, original_name, mime_type, byte_size, sha256, duration_ms, captured_at });
-        this.updateFile(id, known, { declared: true });
-      });
+      await this.fileStep(id, attachment.media_id, async () => this.updateFile(id, await declare(attachment.media, this.send), { declared: true }));
     }
     let operation = this.next(id);
     while (operation && !this.stopped) {
@@ -305,27 +297,8 @@ export class ReportStore {
       const { media } = file.attachment;
       const sent = file;
       const done = await this.fileStep(id, media_id, async () => {
-        const path = `/media/${media_id}`;
-        let next: Media;
-        if (media.upload_status === "verifying") {
-          await new Promise((resolve) => setTimeout(resolve, CHECK_EVERY));
-          next = await this.send<Media>("GET", path);
-          checks += 1;
-        } else if (media.received_bytes < media.byte_size) {
-          const chunk = await readChunk(sent, media.received_bytes, CHUNK);
-          if (!chunk?.length) throw new ApiProblem(410, "FILE_LOST", "Fichier absent du téléphone");
-          next = await this.send<Media>("PATCH", path, chunk, { "Upload-Offset": String(media.received_bytes) }).catch((problem: unknown) => {
-            // Le serveur dit où reprendre
-            if (problem instanceof ApiProblem && problem.code === "MEDIA_OFFSET_MISMATCH") return this.send<Media>("GET", path);
-            throw problem;
-          });
-        } else {
-          next = await this.send<Media>("POST", `${path}/complete`, undefined, await this.headers(Crypto.randomUUID())).catch((problem: unknown) => {
-            if (problem instanceof ApiProblem && problem.code === "MEDIA_INCOMPLETE") return this.send<Media>("GET", path);
-            throw problem;
-          });
-        }
-        if (next.upload_status === "rejected") throw new ApiProblem(409, "MEDIA_REJECTED", "Fichier refusé au contrôle");
+        const next = await sendNext(sent, this.send);
+        if (media.upload_status === "verifying") checks += 1;
         this.updateFile(id, next, {});
       });
       if (!done || checks >= CHECKS) return;
@@ -379,7 +352,7 @@ export class ReportStore {
 
   private async deliver(id: string, { key, kind, body, revision }: Operation) {
     await this.writes; // la demande est gardée avant de partir
-    const headers = await this.headers(key);
+    const headers = await syncHeaders(key);
     const server = await (kind === "save" ? this.send<Report>("PUT", `/reports/${id}`, body, headers) : this.send<Report>("POST", `/reports/${id}/submit`, body, headers));
     this.update(id, (report) => ({
       server, pending: null,
@@ -452,7 +425,6 @@ export class ReportStore {
 
   private settingsKey = () => `${this.me.id}:${this.me.active_organization.id}`;
   private wifiKey = () => `wifi:${this.me.id}`;
-  private headers = async (key: string) => ({ "Idempotency-Key": key, "X-Device-Id": await deviceId() });
   private find = (id: string) => this.snapshot.reports.find((report) => report.id === id);
 
   private update(id: string, change: (report: LocalReport) => Partial<LocalReport>) {
@@ -486,9 +458,6 @@ export class ReportStore {
     this.listeners.forEach((listener) => listener());
   }
 }
-
-/** Le serveur a répondu non. Le reste, réseau coupé ou panne, se réessaie. */
-const isRefusal = (problem: unknown): problem is ApiProblem => problem instanceof ApiProblem && problem.code !== "NETWORK" && problem.status !== 401 && problem.status !== 429 && problem.status < 500;
 
 /** Une rubrique non modifiée repart telle quelle, avec sa mise en forme. */
 function saveBody(report: LocalReport): Schemas["ReportInput"] {

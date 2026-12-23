@@ -49,6 +49,11 @@ return [
         'assignment_order' => 'Une affectation plus récente a déjà commencé.',
         'media_type' => 'Ce type de fichier n\'est pas accepté.',
         'media_size' => 'Ce fichier dépasse la limite de :max Mo.',
+        'person_unknown' => 'Cette personne n\'est pas joignable.',
+        'group_size' => 'Un groupe réunit :max personnes au plus.',
+        'message_empty' => 'Écrivez un message ou joignez un fichier.',
+        'message_media' => 'Ce fichier est introuvable.',
+        'message_reply' => 'Le message cité est introuvable.',
         'cursor' => 'Cette page n\'existe plus. Reprenez au début.',
     ],
 ];

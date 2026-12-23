@@ -48,12 +48,12 @@ function Viewer({ item, onClose }: { item: Attachment; onClose: () => void }) {
 }
 
 /** Pièces jointes en lecture. Celles qui ne sont pas arrivées ne s'ouvrent pas. */
-export function AttachmentList({ items }: { items: Attachment[] }) {
+export function AttachmentList({ items, narrow }: { items: Attachment[]; narrow?: boolean }) {
   const { t, locale } = useI18n();
   const [shown, setShown] = useState<Attachment>();
   return (
     <>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+      <ul className={`grid gap-2 ${narrow ? "" : "mt-2 sm:grid-cols-2"}`}>
         {items.map((item) => {
           const { media } = item;
           const ready = media.upload_status === "ready";

@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\VerifyMedia;
+use App\Services\Conversations;
 use App\Services\MediaFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -18,3 +19,6 @@ Schedule::call(fn () => DB::table('media_files')->where('upload_status', 'verify
     ->name('syco:retry-media')->everyFifteenMinutes()->onOneServer();
 
 Schedule::call(fn (MediaFiles $files) => $files->prune())->name('syco:prune-media')->dailyAt('02:20')->onOneServer();
+
+// À la fin d'un accord, les membres du partenaire quittent les groupes du COUSP
+Schedule::call(fn (Conversations $conversations) => $conversations->releaseFormerPartners())->name('syco:release-former-partners')->hourly()->onOneServer();

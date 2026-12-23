@@ -17,6 +17,11 @@ export type ReportStatus = Schemas["ReportStatus"];
 export type ReportTemplate = Schemas["ReportTemplate"];
 export type Attachment = Schemas["ReportAttachment"];
 export type Media = Schemas["Media"];
+export type Person = Schemas["Person"];
+export type Conversation = Schemas["Conversation"];
+export type ConversationMember = Schemas["ConversationMember"];
+export type Message = Schemas["Message"];
+export type Priority = Message["priority"];
 
 /** Erreur du serveur au format RFC 9457, ou panne de réseau (code NETWORK). */
 export class ApiProblem extends Error {

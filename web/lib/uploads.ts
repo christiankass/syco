@@ -49,7 +49,7 @@ export function declare(file: File, sha256: string): Promise<Media> {
   return call(api.POST("/media", { body: { id: crypto.randomUUID(), kind, original_name: file.name.slice(-255), mime_type, byte_size: file.size, sha256, captured_at: new Date(file.lastModified).toISOString() } }));
 }
 
-const pause = (ms: number) => new Promise<void>((resolve) => {
+export const pause = (ms: number) => new Promise<void>((resolve) => {
   const done = () => { clearTimeout(timer); window.removeEventListener("online", done); resolve(); };
   const timer = setTimeout(done, ms);
   window.addEventListener("online", done);

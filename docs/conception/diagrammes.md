@@ -377,7 +377,8 @@ sequenceDiagram
   S-->>A: Envoyé (128)
   S->>R: Diffuse après validation en base
   alt connecté
-    R-->>B: Message 128
+    R-->>B: Signal, sans le texte
+    B->>S: Messages après le numéro 127
     B->>S: Reçu jusqu'à 128
   else hors ligne
     S-)B: Notification push sans contenu

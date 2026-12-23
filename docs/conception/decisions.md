@@ -64,7 +64,18 @@ Choix faits pendant le développement, à confirmer avec le COUSP :
 
 - Types acceptés : JPEG, PNG, WebP ; M4A, AAC, MP3, OGG, WAV ; PDF, Word, Excel, OpenDocument, texte et CSV. Les anciens formats `.doc` et `.xls`, qui peuvent contenir des macros sans que l'extension le montre, sont refusés.
 - Sur mobile, une photo est réduite à 2 048 pixels et perd sa position GPS. Ajoutée depuis le site, elle est gardée telle quelle. À confirmer avec le COUSP.
-- Un fichier envoyé mais joint à aucun rapport est effacé après 7 jours.
+- Un fichier envoyé mais joint à aucun rapport ni message est effacé après 7 jours.
+
+## Messagerie
+
+À confirmer avec le COUSP :
+
+- Une personne ajoutée à un groupe lit aussi les anciens messages.
+- Un groupe réunit 200 personnes au plus. Son créateur en est l'administrateur ; si le dernier administrateur part, le plus ancien membre le devient.
+- Tout agent peut écrire à un collègue, ou à un partenaire dont l'accord permet la messagerie. Créer un groupe, y réunir plusieurs organisations, et envoyer un message urgent ou critique demandent chacun une permission.
+- À la fin d'un accord, une conversation privée reste lisible sans nouveau message. Dans un groupe, le partenaire ne peut plus écrire aussitôt, puis en est retiré dans l'heure.
+- Un message envoyé ne se modifie pas et ne s'efface pas.
+- L'expéditeur voit combien de personnes ont lu son message.
 
 ## Règles laissées à l'application
 

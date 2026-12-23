@@ -33,6 +33,7 @@ class Passwords
             $user->tokens()->when($keep, fn ($q) => $q->whereKeyNot($keep?->getKey()))->delete();
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             DB::table('invitation_tokens')->where('email', $user->email)->delete();
+            Realtime::disconnect($user->id);
         });
     }
 }

@@ -90,7 +90,7 @@ export async function openFile(media: Media, from: { local: LocalFile } | { url:
   await file.preview({ mimeType: media.mime_type, title: media.original_name });
 }
 
-/** Au démarrage : efface les fichiers ouverts la dernière fois, et ceux qu'aucun rapport ne cite plus. */
+/** Au démarrage : efface les fichiers ouverts la dernière fois, et ceux qu'aucun rapport ni message ne cite plus. */
 export function sweep(kept: Set<string>) {
   if (opened().exists) opened().delete();
   if (waiting().exists) waiting().list().filter(({ name }) => !kept.has(name)).forEach((file) => file.delete());

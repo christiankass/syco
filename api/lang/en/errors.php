@@ -34,9 +34,13 @@ return [
     'MEDIA_NOT_READY' => 'This file has not been checked yet',
     'MEDIA_INCOMPLETE' => 'This file has not fully arrived',
     'MEDIA_REJECTED' => 'This file was rejected',
+    'PARTNERSHIP_REQUIRED' => 'No current messaging agreement between these organizations',
+    'DIRECT_TWO_MEMBERS' => 'A private conversation has two people',
     'IDEMPOTENCY_KEY_REUSED' => 'This request was already used for other content',
     'SYNC_CURSOR_EXPIRED' => 'Reload the data from the server',
     'detail' => [
+        'recipient_unavailable' => 'This person no longer has an active account.',
+        'other_organization' => 'This conversation already exists in your other organization.',
         'own_account' => 'Another administrator must change your account.',
         'higher_rights' => 'This account or role has more rights than you.',
         'shared_identity' => 'This person also belongs to another organization. Only COUSP can change their identity.',

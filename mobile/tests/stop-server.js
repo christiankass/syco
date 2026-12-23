@@ -1,1 +1,1 @@
-module.exports = () => globalThis.__SERVER__?.kill();
+module.exports = () => globalThis.__SERVERS__?.forEach((server) => server.kill());

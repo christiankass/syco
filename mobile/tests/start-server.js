@@ -46,11 +46,13 @@ module.exports = async () => {
   if (!seeded.includes("comptes-prets")) throw new Error(seeded);
 
   const server = spawn("php", ["-S", `127.0.0.1:${port}`, "../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"], { cwd: join(api, "public"), env, stdio: "ignore" });
-  globalThis.__SERVER__ = server;
+  const reverb = spawn("php", ["artisan", "reverb:start"], { cwd: api, env, stdio: "ignore" });
+  globalThis.__SERVERS__ = [server, reverb];
   for (let attempt = 0; attempt < 50; attempt++) {
     if (await fetch(`${origin}/up`).then((response) => response.ok, () => false)) return;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   server.kill();
+  reverb.kill();
   throw new Error("Le serveur Laravel n'a pas démarré");
 };

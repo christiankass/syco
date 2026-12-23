@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { api, call } from "@/lib/api";
+import { isMuted, useConversations } from "@/lib/chat";
 import { fullName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/lib/session";
 import { Icon, type IconName } from "./icons";
 import { TwoFactorSetup } from "./two-factor";
@@ -14,6 +16,7 @@ import { Card, PageHeader } from "./ui";
 export const sections: { href: string; label: MessageKey; icon: IconName; permissions: string[] }[] = [
   { href: "/validation", label: "nav.review", icon: "review", permissions: ["reports.validate"] },
   { href: "/rapports", label: "nav.reports", icon: "report", permissions: ["reports.write", "reports.view", "reports.validate"] },
+  { href: "/messagerie", label: "nav.chat", icon: "chat", permissions: [] },
   { href: "/organisations", label: "nav.organizations", icon: "organization", permissions: ["organizations.manage"] },
   { href: "/utilisateurs", label: "nav.users", icon: "users", permissions: ["users.manage"] },
   { href: "/equipes", label: "nav.structure", icon: "structure", permissions: ["structures.manage"] },
@@ -27,7 +30,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const locked = me.two_factor_required === true;
-  const links = [...(locked ? [] : sections.filter((section) => section.permissions.some(can))), ...(locked ? [] : [{ href: "/profil", label: "nav.profile", icon: "user" } as const])];
+  useRealtime(!locked);
+  const links = [...(locked ? [] : sections.filter(({ permissions }) => permissions.length === 0 || permissions.some(can))), ...(locked ? [] : [{ href: "/profil", label: "nav.profile", icon: "user" } as const])];
 
   async function signOut() {
     await call(api.DELETE("/auth/session")).catch(() => {});
@@ -57,6 +61,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   className={`flex min-h-11 items-center gap-3 rounded-lg px-3 ${current ? "bg-brand-tint font-semibold text-brand-dark" : "hover:bg-canvas"}`}>
                   <Icon name={link.icon} />
                   {t(link.label)}
+                  {link.href === "/messagerie" && <UnreadCount />}
                 </Link>
               );
             })}
@@ -73,6 +78,13 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
     </div>
   );
+}
+
+function UnreadCount() {
+  const { t } = useI18n();
+  const { data = [] } = useConversations();
+  const count = data.reduce((sum, item) => sum + (isMuted(item) ? 0 : item.unread_count), 0);
+  return count > 0 && <span aria-label={t("chat.unread", { count })} className="ml-auto rounded-full bg-brand px-2 text-xs leading-5 font-semibold text-white">{count > 99 ? "99+" : count}</span>;
 }
 
 function RequiredTwoFactor() {

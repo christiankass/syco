@@ -1,6 +1,6 @@
 # Application mobile SYCO
 
-Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne, avec photos, audio et documents. En français et en anglais.
+Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne, rapports journaliers rédigés et soumis hors ligne, avec photos, audio et documents, et messagerie. En français et en anglais.
 
 ## Lancer
 
@@ -46,3 +46,12 @@ psql -U postgres -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
 - L'option « Wi-Fi seulement » ne retient que les fichiers, et donc la soumission des rapports qui en ont.
 - `WRITE_EXTERNAL_STORAGE` reste permis : sans lui, l'appareil photo est refusé sur Android 8 et 9.
 - Dans les essais, le SQLite de Node remplace celui du téléphone, sans chiffrement.
+
+## Messagerie
+
+- `src/lib/chat-store.ts` garde les conversations, leurs 200 derniers messages et les messages non envoyés dans la même base chiffrée. Le brouillon d'une conversation y est aussi.
+- Un message part avec son identifiant comme clé d'envoi : renvoyé après une coupure, il n'est jamais enregistré deux fois. L'ordre est gardé dans chaque conversation.
+- `src/lib/realtime.ts` écoute Reverb tant que l'application est ouverte. Un signal fait relire l'API. Sans temps réel, la liste se relit toutes les 15 secondes.
+- Une personne retirée d'un groupe perd aussi la copie gardée sur son téléphone, à la synchronisation suivante.
+- Le compilateur React est actif dans l'application mais pas dans les essais : ce qu'un écran affiche doit venir de `useChats()` ou `useReports()`, jamais d'une méthode du magasin, dont le résultat resterait figé.
+- Un message ne prévient pas encore quand l'application est fermée : c'est le rôle des notifications, à venir.

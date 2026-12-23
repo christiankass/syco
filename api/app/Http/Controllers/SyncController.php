@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\ApiException;
+use App\Services\Conversations;
 use App\Services\ReportPresenter;
 use App\Services\ReportTemplates;
 use Illuminate\Database\Query\Builder;
@@ -10,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Données du téléphone. La messagerie et les notifications s'ajouteront ici : leurs listes sont vides pour l'instant. */
+/** Données du téléphone. Les notifications s'ajouteront ici : leur liste est vide pour l'instant. */
 class SyncController extends Controller
 {
     private const PAGE = 50;
@@ -20,7 +21,7 @@ class SyncController extends Controller
     /** Une transaction ouverte avant la lecture peut se terminer après : on relit un peu en arrière, sans risque de doublon. */
     private const OVERLAP = '1 minute';
 
-    public function bootstrap(ReportTemplates $templates, ReportPresenter $present): JsonResponse
+    public function bootstrap(ReportTemplates $templates, ReportPresenter $present, Conversations $conversations): JsonResponse
     {
         $templateId = $templates->currentId();
         $recent = $this->mine()->where('report_date', '>=', now()->subDays(self::DAYS)->toDateString())->orderByDesc('report_date')->pluck('id')->all();
@@ -29,11 +30,11 @@ class SyncController extends Controller
             'server_time' => now()->utc()->toIso8601ZuluString(), 'cursor' => $this->cursor($this->startingPoint(), null, $templateId),
             'me' => $this->present->me($this->context), 'report_template' => $templates->show($templateId),
             'zones' => DB::table('geographic_zones')->where('is_active', true)->orderBy('name')->get(['id', 'parent_id', 'zone_type', 'code', 'name']),
-            'reports' => $present->fulls($recent), 'conversations' => [],
+            'reports' => $present->fulls($recent), 'conversations' => $conversations->since(null),
         ]);
     }
 
-    public function changes(Request $request, ReportTemplates $templates, ReportPresenter $present): JsonResponse
+    public function changes(Request $request, ReportTemplates $templates, ReportPresenter $present, Conversations $conversations): JsonResponse
     {
         $cursor = json_decode((string) base64_decode((string) $request->query('cursor')), true);
         if (! is_array($cursor) || ($cursor['org'] ?? null) !== $this->context->organization->id || ! strtotime($cursor['at'] ?? '')
@@ -52,7 +53,7 @@ class SyncController extends Controller
         return response()->json([
             'server_time' => now()->utc()->toIso8601ZuluString(), 'has_more' => $more,
             'cursor' => $more ? $this->cursor($rows->last()->updated_at, $rows->last()->id, $templateId) : $this->cursor($start, null, $templateId),
-            'reports' => $present->fulls($rows->pluck('id')->all()), 'conversations' => [], 'notifications' => [],
+            'reports' => $present->fulls($rows->pluck('id')->all()), 'conversations' => $more ? [] : $conversations->since($cursor['at']), 'notifications' => [],
             'report_template' => $templateId === ($cursor['template'] ?? null) ? null : $templates->show($templateId),
         ]);
     }

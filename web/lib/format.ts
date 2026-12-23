@@ -19,15 +19,23 @@ export const formatDay = (day: string, locale: Locale) =>
 /** « Aujourd’hui, 15 h 07 », dans le fuseau de l'organisation. */
 export function formatMoment(iso: string | null | undefined, timezone: string, locale: Locale, t: Translate): string {
   if (!iso) return t("app.never");
+  return `${formatDate(iso, timezone, locale, t)}, ${formatTime(iso, timezone, locale)}`;
+}
+
+/** « 15 h 07 ». */
+export function formatTime(iso: string, timezone: string, locale: Locale): string {
+  const [hours, minutes] = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).split(":");
+  return locale === "fr" ? `${hours}\u00a0h\u00a0${minutes}` : `${hours}:${minutes}`;
+}
+
+/** « Aujourd’hui », « Hier » ou « 21 déc. ». */
+export function formatDate(iso: string, timezone: string, locale: Locale, t: Translate): string {
   const date = new Date(iso);
   const day = dayOf(date, timezone);
   const now = today(timezone);
-  const [hours, minutes] = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(date).split(":");
-  const time = locale === "fr" ? `${hours}\u00a0h\u00a0${minutes}` : `${hours}:${minutes}`;
-  const label =
-    day === now ? t("app.today") : day === addDays(now, -1) ? t("app.yesterday")
-    : new Intl.DateTimeFormat(locale === "fr" ? "fr" : "en-GB", { timeZone: timezone, day: "numeric", month: "short", year: day.slice(0, 4) === now.slice(0, 4) ? undefined : "numeric" }).format(date);
-  return `${label}, ${time}`;
+  if (day === now) return t("app.today");
+  if (day === addDays(now, -1)) return t("app.yesterday");
+  return new Intl.DateTimeFormat(locale === "fr" ? "fr" : "en-GB", { timeZone: timezone, day: "numeric", month: "short", year: day.slice(0, 4) === now.slice(0, 4) ? undefined : "numeric" }).format(date);
 }
 
 /** Noms courts des jours, de lundi (1) à dimanche (7). */

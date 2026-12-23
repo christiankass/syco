@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// En production, Nginx envoie déjà /api et /sanctum à Laravel. Ailleurs, Next.js les relaie :
+// En production, Nginx envoie déjà /api et /sanctum à Laravel, et /app à Reverb. Ailleurs, Next.js les relaie :
 // le navigateur ne voit qu'une seule origine, ce qu'exige le cookie de session.
 const api = process.env.API_ORIGIN ?? "http://localhost:8000";
 
@@ -10,7 +10,10 @@ const nextConfig: NextConfig = {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
   async rewrites() {
-    return ["/api/:path*", "/sanctum/:path*"].map((source) => ({ source, destination: `${api}${source}` }));
+    return [
+      ...["/api/:path*", "/sanctum/:path*"].map((source) => ({ source, destination: `${api}${source}` })),
+      { source: "/app/:path*", destination: `${process.env.REVERB_ORIGIN ?? "http://localhost:8080"}/app/:path*` }, // temps réel
+    ];
   },
   async headers() {
     return [

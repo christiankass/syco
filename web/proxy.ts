@@ -22,4 +22,4 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!api|sanctum|_next/static|_next/image|icon.svg).*)"] };
+export const config = { matcher: ["/((?!api|sanctum|app/|_next/static|_next/image|icon.svg).*)"] };

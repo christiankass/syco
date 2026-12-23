@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Realtime;
 use App\Services\ReportAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -34,9 +35,11 @@ class DashboardController extends Controller
             ->when($f['team_id'] ?? null, fn (Builder $q, string $id) => $q->where('a.team_id', $id))
             ->orderBy('u.last_name')->orderBy('u.first_name')->orderBy('u.id');
 
+        $online = Realtime::online();
+
         return response()->json($this->page(DB::query()->fromSub($agents, 'x')->orderBy('last_name')->orderBy('first_name')->orderBy('id'),
             fn (array $list) => array_map(fn (\stdClass $p) => [
-                'id' => $p->id, 'name' => $this->present::fullName($p), 'job_title' => $p->job_title, 'availability' => $p->availability,
+                'id' => $p->id, 'name' => $this->present::fullName($p), 'job_title' => $p->job_title, 'availability' => $p->availability, 'is_online' => isset($online[$p->id]),
                 'organization' => ['id' => $p->organization_id, 'name' => $p->organization_name],
                 // Le nom des équipes d'un partenaire reste caché
                 'team' => $p->team_name ? ['id' => $p->team_id, 'name' => $p->team_name] : null,

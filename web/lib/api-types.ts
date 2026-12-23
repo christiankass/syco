@@ -641,6 +641,7 @@ export interface paths {
          * Envoyer un message
          * @description La réponse n'arrive qu'après l'enregistrement en base. Le même `id` renvoie toujours le même message.
          *     Les niveaux `urgent` et `critical` demandent la permission `messages.send_urgent`.
+         *     Les fichiers sont envoyés avant, par `/media` : un fichier pas encore vérifié donne 409 `MEDIA_NOT_READY`.
          */
         post: operations["sendMessage"];
         delete?: never;
@@ -687,6 +688,26 @@ export interface paths {
          */
         put: operations["muteConversation"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/broadcasting/auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * S'abonner à son canal temps réel
+         * @description Protocole Pusher. Le seul canal ouvert est `presence-user.{user_id}.{organization_id}`, pour l'organisation active.
+         */
+        post: operations["authorizeChannel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1303,11 +1324,11 @@ export interface components {
         Person: {
             id: components["schemas"]["Id"];
             name: string;
-            job_title?: string | null;
-            organization?: components["schemas"]["Ref"];
+            job_title: string | null;
+            organization: components["schemas"]["Ref"];
             team?: components["schemas"]["Ref"] | null;
-            availability?: components["schemas"]["Availability"];
-            is_online?: boolean;
+            availability: components["schemas"]["Availability"];
+            is_online: boolean;
         };
         Me: {
             id: components["schemas"]["Id"];
@@ -1402,9 +1423,9 @@ export interface components {
             step_order: number;
             /** @enum {string} */
             status: "waiting" | "pending" | "approved" | "returned" | "rejected" | "skipped";
-            approver?: components["schemas"]["Person"] | null;
+            approver?: components["schemas"]["Ref"] | null;
             approver_role?: components["schemas"]["Ref"] | null;
-            decided_by?: components["schemas"]["Person"] | null;
+            decided_by?: components["schemas"]["Ref"] | null;
             /** Format: date-time */
             decided_at?: string | null;
             comments?: string | null;
@@ -1441,15 +1462,20 @@ export interface components {
             type: components["schemas"]["ConversationType"];
             /** @description Nom du groupe, ou de l'autre personne */
             name: string;
-            is_cross_organization?: boolean;
+            /** @description L'autre personne d'une conversation privée */
+            person: components["schemas"]["Person"] | null;
+            role: components["schemas"]["GroupRole"];
+            /** @description Faux si l'accord de messagerie est terminé ou si l'autre compte est fermé */
+            can_write: boolean;
+            is_cross_organization: boolean;
             /** Format: int64 */
             last_message_seq: number;
-            last_message?: components["schemas"]["Message"] | null;
+            last_message: components["schemas"]["Message"] | null;
             /** Format: int64 */
-            last_read_seq?: number;
+            last_read_seq: number;
             unread_count: number;
             /** Format: date-time */
-            muted_until?: string | null;
+            muted_until: string | null;
         };
         ConversationMember: {
             person: components["schemas"]["Person"];
@@ -1480,8 +1506,16 @@ export interface components {
             sender: components["schemas"]["Ref"];
             body: string;
             priority: components["schemas"]["Priority"];
-            reply_to_id?: components["schemas"]["Id"] | null;
-            media?: components["schemas"]["Media"][];
+            reply_to_id: components["schemas"]["Id"] | null;
+            /** @description Aperçu du message cité */
+            reply_to: {
+                /** Format: int64 */
+                seq: number;
+                sender: components["schemas"]["Ref"];
+                /** @description 200 premiers caractères */
+                body: string;
+            } | null;
+            media: components["schemas"]["Media"][];
             /** Format: date-time */
             created_at: string;
         };
@@ -1771,7 +1805,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description `ALREADY_EXISTS`, `IN_USE`, `DIRECT_TWO_MEMBERS` ou `PARTNERSHIP_REQUIRED` */
+        /** @description `ALREADY_EXISTS`, `IN_USE`, `DIRECT_TWO_MEMBERS`, `MEDIA_NOT_READY` ou `PARTNERSHIP_REQUIRED` */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -2561,7 +2595,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
-                            actor?: components["schemas"]["Person"] | null;
+                            actor?: components["schemas"]["Ref"] | null;
                             previous_status?: components["schemas"]["ReportStatus"] | null;
                             new_status: components["schemas"]["ReportStatus"];
                             comment?: string | null;
@@ -3080,6 +3114,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
     putGroupMember: {
@@ -3113,6 +3148,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
         };
     };
     removeGroupMember: {
@@ -3170,6 +3206,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
     sendMessage: {
@@ -3248,6 +3285,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
     muteConversation: {
@@ -3277,6 +3315,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    authorizeChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    socket_id: string;
+                    channel_name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signature de l'abonnement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        auth: string;
+                        channel_data: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
         };
     };
     listNotifications: {

@@ -3,11 +3,13 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\PartnershipController;
+use App\Http\Controllers\RealtimeController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportSettingsController;
 use App\Http\Controllers\ReviewController;
@@ -115,6 +117,21 @@ Route::middleware(['auth:sanctum', 'throttle:api', 'context'])->group(function (
             Route::post('/media/{id}/complete', 'complete')->middleware('sync:media.complete');
             Route::get('/media/{id}/content', 'content');
         });
+
+        Route::controller(ConversationController::class)->group(function () {
+            Route::get('/directory', 'directory');
+            Route::get('/conversations', 'index');
+            Route::post('/conversations', 'store');
+            Route::get('/conversations/{id}', 'show');
+            Route::patch('/conversations/{id}', 'rename');
+            Route::put('/conversations/{id}/members/{userId}', 'putMember')->whereUuid('userId');
+            Route::delete('/conversations/{id}/members/{userId}', 'removeMember')->whereUuid('userId');
+            Route::get('/conversations/{id}/messages', 'messages');
+            Route::post('/conversations/{id}/messages', 'send')->middleware('sync:message.send');
+            Route::put('/conversations/{id}/receipts', 'receipts');
+            Route::put('/conversations/{id}/mute', 'mute');
+        });
+        Route::post('/broadcasting/auth', [RealtimeController::class, 'authorizeChannel']);
 
         Route::get('/sync/bootstrap', [SyncController::class, 'bootstrap']);
         Route::get('/sync/changes', [SyncController::class, 'changes']);

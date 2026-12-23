@@ -217,6 +217,11 @@ return [
         'assignment_order' => 'A more recent assignment has already started.',
         'media_type' => 'This type of file is not accepted.',
         'media_size' => 'This file exceeds the :max MB limit.',
+        'person_unknown' => 'This person cannot be reached.',
+        'group_size' => 'A group has at most :max people.',
+        'message_empty' => 'Write a message or attach a file.',
+        'message_media' => 'This file cannot be found.',
+        'message_reply' => 'The quoted message cannot be found.',
         'cursor' => 'This page no longer exists. Start again.',
     ],
 ];
