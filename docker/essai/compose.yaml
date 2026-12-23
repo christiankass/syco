@@ -1,0 +1,6 @@
+# Ajouté par essai.sh : une boîte aux lettres de test, à la place du vrai serveur d'e-mails
+services:
+  mailpit:
+    image: axllent/mailpit:v1.35
+    networks: [interne, sortie]
+    ports: ["127.0.0.1:8025:8025"]

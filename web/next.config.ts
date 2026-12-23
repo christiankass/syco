@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
+  output: "standalone", // image Docker sans node_modules complet
   async rewrites() {
     return [
       ...["/api/:path*", "/sanctum/:path*"].map((source) => ({ source, destination: `${api}${source}` })),

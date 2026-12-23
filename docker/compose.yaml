@@ -1,0 +1,209 @@
+# SYCO sur un seul serveur : recette du COUSP. Mode d'emploi : docs/deploiement/docker.md
+name: syco
+
+x-app: &app
+  image: syco-api:${VERSION}
+  build: { context: .., dockerfile: docker/api.Dockerfile }
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # www-data (33) écrit en mémoire, et dans le dossier des fichiers reçus
+  tmpfs:
+    - /tmp
+    - /app/api/bootstrap/cache:uid=33,gid=33,mode=700
+    - /app/api/storage/framework:uid=33,gid=33,mode=700
+  volumes: ["incoming:/data/incoming", "${PUSH_DIR:-./push}:/run/push:ro"]
+  networks: [interne, sortie]
+  logging: &journal { driver: local, options: { max-size: 20m, max-file: "5" } }
+
+x-env: &env
+  APP_NAME: SYCO
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?lancer preparer.sh}
+  APP_URL: https://${DOMAIN}
+  FRONTEND_URL: https://${DOMAIN}
+  APP_LOCALE: fr
+  APP_FALLBACK_LOCALE: fr
+  SANCTUM_STATEFUL_DOMAINS: ${DOMAIN}
+  SESSION_SECURE_COOKIE: "true"
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+  DB_HOST: postgres
+  DB_DATABASE: syco
+  DB_USERNAME: syco_app
+  DB_PASSWORD: ${DB_APP_PASSWORD}
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  MEDIA_DRIVER: s3
+  MEDIA_INCOMING: /data/incoming
+  AWS_ENDPOINT: http://garage:3900
+  AWS_BUCKET: syco
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+  ANTIVIRUS: tcp://clamav:3310
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: syco
+  REVERB_APP_KEY: ${REVERB_APP_KEY}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET}
+  REVERB_HOST: reverb
+  MAIL_MAILER: smtp
+  MAIL_HOST: ${MAIL_HOST}
+  MAIL_PORT: ${MAIL_PORT}
+  MAIL_USERNAME: ${MAIL_USERNAME}
+  MAIL_PASSWORD: ${MAIL_PASSWORD}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS}
+  FIREBASE_CREDENTIALS: ${FIREBASE_CREDENTIALS}
+  APNS_KEY: ${APNS_KEY}
+  APNS_KEY_ID: ${APNS_KEY_ID}
+  APNS_TEAM_ID: ${APNS_TEAM_ID}
+
+# Compte des tâches : il ignore l'isolation des organisations, donc jamais dans api ni reverb
+x-worker-env: &worker-env
+  <<: *env
+  DB_USERNAME: syco_worker
+  DB_PASSWORD: ${DB_WORKER_PASSWORD}
+
+services:
+  nginx:
+    image: nginx:1.30-trixie
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-80}:8080", "${HTTPS_PORT:-443}:8443"]
+    environment: { DOMAIN: "${DOMAIN}", NGINX_ENVSUBST_FILTER: "^DOMAIN$$" }
+    volumes:
+      - ./nginx/syco.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/fastcgi.conf:/etc/nginx/syco-fastcgi.conf:ro
+      - ${TLS_DIR:-./tls}:/etc/nginx/tls:ro
+    networks: [interne, sortie]
+    depends_on: { api: { condition: service_healthy }, web: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "nginx", "-t", "-q"], interval: 60s, start_period: 10s, start_interval: 2s }
+    security_opt: ["no-new-privileges:true"]
+    logging: *journal
+
+  web:
+    image: syco-web:${VERSION}
+    build: { context: .., dockerfile: docker/web.Dockerfile, args: { NEXT_PUBLIC_REVERB_KEY: "${REVERB_APP_KEY}" } }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
+    networks: [interne]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/connexion').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+    logging: *journal
+
+  api:
+    <<: *app
+    environment: *env
+    depends_on: &donnees
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      garage: { condition: service_started }
+    healthcheck: &port-9000
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+
+  reverb:
+    <<: *app
+    environment: *env
+    command: ["php", "artisan", "reverb:start"]
+    ulimits: { nofile: 10000 }
+    depends_on: *donnees
+    healthcheck:
+      <<: *port-9000
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8080) ? 0 : 1);"]
+
+  worker:
+    <<: *app
+    environment: *worker-env
+    # Un PDF se compose en mémoire. Le processus repart chaque heure.
+    command: ["php", "-d", "memory_limit=1G", "artisan", "queue:work", "--memory=1024", "--max-time=3600", "--tries=5"]
+    stop_grace_period: 90s
+    mem_limit: 1500m
+    depends_on:
+      <<: *donnees
+      clamav: { condition: service_healthy }
+
+  # Une seule instance : rappels, archivage, nettoyage
+  scheduler:
+    <<: *app
+    environment: *worker-env
+    command: ["php", "artisan", "schedule:work"]
+    depends_on: *donnees
+
+  # docker compose run --rm migrate, seulement pendant une mise à jour
+  migrate:
+    <<: *app
+    profiles: [outils]
+    restart: "no"
+    environment: { <<: *env, DB_OWNER_USERNAME: syco_owner, DB_OWNER_PASSWORD: "${DB_OWNER_PASSWORD}" }
+    command: ["php", "artisan", "migrate", "--database=owner", "--force"]
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+
+  postgres:
+    image: postgres:18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes: ["postgres:/var/lib/postgresql", "./postgres:/docker-entrypoint-initdb.d:ro", "../database:/sql:ro"]
+    shm_size: 256m
+    networks: [interne]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "syco"], interval: 10s, start_period: 60s, start_interval: 2s }
+    logging: *journal
+
+  redis:
+    image: redis:8-trixie
+    restart: unless-stopped
+    # Les files de tâches sont ici : rien n'est retiré quand la mémoire manque
+    command: ["sh", "-c", "exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD}", REDISCLI_AUTH: "${REDIS_PASSWORD}" }
+    volumes: ["redis:/data"]
+    networks: [interne]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"], interval: 10s, start_period: 20s, start_interval: 2s }
+    logging: *journal
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: syco
+    volumes: ["./garage.toml:/etc/garage.toml:ro", "garage-meta:/var/lib/garage/meta", "garage-data:/var/lib/garage/data"]
+    networks: [interne]
+    logging: *journal
+
+  # Environ 1,5 Go de mémoire, et jusqu'à 3 Go pendant la mise à jour des signatures
+  clamav:
+    image: clamav/clamav:1.5-debian13-slim
+    restart: unless-stopped
+    volumes: ["clamav:/var/lib/clamav"]
+    networks: [interne, sortie]
+    healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 60s, start_period: 10m, start_interval: 5s }
+    logging: *journal
+
+networks:
+  interne: { internal: true }   # sans accès à Internet
+  sortie:
+
+volumes:
+  incoming:
+  postgres:
+  redis:
+  garage-meta:
+  garage-data:
+  clamav:

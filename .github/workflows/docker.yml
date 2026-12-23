@@ -1,0 +1,14 @@
+name: Images Docker
+# Construit les images, lance l'ensemble sur la machine de GitHub, puis efface tout. Rien n'est publié.
+on:
+  pull_request:
+    paths: ['docker/**', '.dockerignore', 'api/composer.lock', 'api/config/**', 'api/routes/**', 'web/package-lock.json', 'web/next.config.ts', 'database/**', '.github/workflows/docker.yml']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker/essai/essai.sh
