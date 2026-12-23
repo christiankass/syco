@@ -70,7 +70,7 @@ Avec un seul serveur de chaque type, une panne matérielle interrompt le service
 | `clamav` | Analyse des fichiers reçus | Mise à jour quotidienne des signatures. `StreamMaxLength` au moins égal à la taille maximale d'un fichier |
 | `postgres`, `redis`, `garage` | Données | Volumes persistants, réseau privé |
 
-Les images sont construites par GitHub Actions, étiquetées par numéro de version et figées par empreinte. Les fichiers Docker viendront avec le code de l'application.
+Les fichiers sont dans `docker/`, pour une recette sur un seul serveur : voir [Installer SYCO avec Docker](docker.md). GitHub construit les images et essaie l'ensemble à chaque changement, sans rien publier. Pour la production, elles seront étiquetées par numéro de version et figées par empreinte.
 
 ## Stockage des fichiers
 
