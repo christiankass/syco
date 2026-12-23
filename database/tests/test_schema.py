@@ -193,6 +193,72 @@ def test_cousp_lit_le_partenaire_sous_accord_sans_modifier():
         assert one(c, "SELECT count(*) FROM report_sections WHERE report_id=%s", (rid,)) == 1
         assert c.execute("UPDATE daily_reports SET status='validated' WHERE id=%s", (rid,)).rowcount == 0
 
+@pytest.fixture
+def accord():
+    """Modifie l'accord COUSP-partenaire, puis le remet en état."""
+    def change(**v):
+        with psycopg.connect(DSN + " user=syco_worker") as c:
+            c.execute(f"UPDATE partnerships SET {', '.join(k + '=%s' for k in v)} WHERE partner_organization_id=%s", (*v.values(), PART))
+    yield change
+    change(share_reports=True, shared_from_status="submitted", ends_on=None, starts_on=dt.date(2026, 1, 1))
+
+def stamp(rid, **v):
+    """Vieillit un rapport : le déclencheur interdit de le faire autrement."""
+    with psycopg.connect(DSN + " user=" + os.environ.get("SYCO_ADMIN", "postgres")) as c:
+        c.execute("SET session_replication_role = replica")
+        c.execute(f"UPDATE daily_reports SET {', '.join(k + '=%s' for k in v)} WHERE id=%s", (*v.values(), rid))
+
+def seen(rid):
+    with As(coord, cross=True) as c: return one(c, "SELECT count(*) FROM daily_reports WHERE id=%s", (rid,)) == 1
+
+TODAY = dt.date.today()
+def ago(n): return dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=n)
+
+def test_fin_d_accord_garde_les_rapports_deja_partages(accord):
+    old, late = report(p_agent), report(p_agent)
+    m = media(p_agent); attach(p_agent, old, m)
+    for r in (old, late): move(p_agent, r, "submitted")
+    stamp(old, first_submitted_at=ago(10), submitted_at=ago(10))
+    accord(ends_on=TODAY - dt.timedelta(days=5))
+    assert seen(old) and not seen(late)                    # soumis après la fin : jamais partagé
+    with As(coord, cross=True) as c:
+        assert one(c, "SELECT count(*) FROM media_files WHERE id=%s", (m,)) == 1
+        assert one(c, "SELECT count(*) FROM report_status_history WHERE report_id=%s", (old,)) == 2
+        assert c.execute("UPDATE daily_reports SET mission_title='x' WHERE id=%s", (old,)).rowcount == 0
+    with As(coord) as c: assert one(c, "SELECT count(*) FROM daily_reports WHERE id=%s", (old,)) == 0
+    accord(ends_on=TODAY - dt.timedelta(days=11))
+    assert not seen(old)
+
+def test_correction_apres_la_fin_ne_retire_pas_l_acces(accord):
+    rid = report(p_agent); move(p_agent, rid, "submitted")
+    stamp(rid, first_submitted_at=ago(10), submitted_at=ago(10))
+    accord(ends_on=TODAY - dt.timedelta(days=5))
+    move(p_chief, rid, "correction_requested", "Préciser"); assert seen(rid)
+    move(p_agent, rid, "submitted"); assert seen(rid)
+
+def test_fin_d_accord_avec_partage_apres_validation(accord):
+    kept, late, rejected = (report(p_agent) for _ in range(3))
+    for r in (kept, late, rejected): move(p_agent, r, "submitted"); stamp(r, first_submitted_at=ago(10))
+    for r in (kept, late): move(p_chief, r, "validated")
+    move(p_chief, rejected, "rejected", "Doublon"); move(p_chief, rejected, "archived")
+    stamp(kept, first_validated_at=ago(9))
+    accord(shared_from_status="validated")
+    assert seen(kept) and seen(late) and not seen(rejected)   # un rejet archivé n'a jamais été validé
+    accord(ends_on=TODAY - dt.timedelta(days=5))
+    assert seen(kept) and not seen(late) and not seen(rejected)
+
+def test_retirer_le_partage_coupe_tout(accord):
+    rid = report(p_agent); move(p_agent, rid, "submitted"); assert seen(rid)
+    accord(share_reports=False)
+    assert not seen(rid)
+
+def test_date_de_partage_non_falsifiable():
+    rid = report(p_agent); move(p_agent, rid, "submitted")
+    with As(p_agent) as c:
+        c.execute("UPDATE daily_reports SET first_submitted_at='2026-01-01', first_validated_at='2026-01-01' WHERE id=%s", (rid,))
+        d, v = c.execute("SELECT first_submitted_at, first_validated_at FROM daily_reports WHERE id=%s", (rid,)).fetchone()
+    assert d.date() >= TODAY - dt.timedelta(days=1) and v is None
+
 def test_sans_accord_rien_n_est_visible():
     rid = report(o_agent); move(o_agent, rid, "submitted")
     with As(coord, cross=True) as c: assert one(c, "SELECT count(*) FROM daily_reports WHERE id=%s", (rid,)) == 0

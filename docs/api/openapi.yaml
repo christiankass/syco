@@ -1066,7 +1066,10 @@ paths:
       tags: [Administration]
       operationId: updatePartnership
       summary: Modifier ou prolonger un accord
-      description: Pour suspendre un accord, fixer `ends_on` à la veille. L'effet est immédiat.
+      description: >-
+        `ends_on` est le dernier jour de partage. Après cette date, le COUSP ne reçoit plus de nouveau rapport
+        mais garde l'accès à ceux déjà partagés. Fixer la veille arrête le partage tout de suite, et retire aussi
+        les rapports partagés le jour même. Mettre `share_reports` à `false` coupe l'accès à tous les rapports, anciens compris.
       x-permission: partnerships.manage
       requestBody:
         required: true

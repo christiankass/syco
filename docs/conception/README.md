@@ -22,4 +22,4 @@ pip install 'psycopg[binary]' pytest
 SYCO_DSN="host=localhost dbname=syco" pytest database/tests
 ```
 
-Les tests écrivent des données : ne jamais les lancer sur une base réelle.
+Les tests écrivent des données : ne jamais les lancer sur une base réelle. Ils utilisent aussi le compte administrateur `postgres` pour vieillir des rapports (autre nom : variable `SYCO_ADMIN`).
