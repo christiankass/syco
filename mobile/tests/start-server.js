@@ -2,7 +2,7 @@ const { spawn } = require("node:child_process");
 const { join } = require("node:path");
 const { api, artisan, env, origin, password, port, secret } = require("./environment");
 
-/** Vraie base et vrai serveur, avec un agent, une coordonnatrice et un administrateur. */
+/** Vraie base et vrai serveur, avec une agente, son chef d'équipe, une zone fictive, une coordonnatrice et un administrateur. */
 module.exports = async () => {
   artisan("cache:clear");
   // Le schéma contient aussi des fonctions, que migrate:fresh ne supprime pas
@@ -34,6 +34,13 @@ module.exports = async () => {
     $db->table('departments')->insert(['id' => $department, 'organization_id' => $cousp, 'type' => 'service', 'name' => 'Alerte précoce']);
     $db->table('teams')->insert(['id' => $team, 'organization_id' => $cousp, 'department_id' => $department, 'name' => 'Surveillance 2']);
     $db->table('user_assignments')->insert(['organization_id' => $cousp, 'user_id' => $agent, 'department_id' => $department, 'team_id' => $team, 'reporting_weekdays' => '{1,2,3}', 'starts_on' => '2026-01-01']);
+    $leader = $person('joel@example.org', 'Joël', 'Kasongo', 'team_leader', [$cousp]);
+    $db->table('user_roles')->where('user_id', $leader)->update(['team_id' => $team]);
+    $db->table('user_assignments')->insert(['organization_id' => $cousp, 'user_id' => $leader, 'department_id' => $department, 'team_id' => $team, 'starts_on' => '2026-01-01']);
+    $db->table('teams')->where('id', $team)->update(['leader_id' => $leader]);
+    $province = (string) Str::uuid7();
+    $db->table('geographic_zones')->insert(['id' => $province, 'zone_type' => 'province', 'code' => 'FICTIF', 'name' => 'Province fictive']);
+    $db->table('geographic_zones')->insert(['id' => (string) Str::uuid7(), 'parent_id' => $province, 'zone_type' => 'health_zone', 'code' => 'FICTIF-1', 'name' => 'Zone fictive 1']);
     echo 'comptes-prets';
   `);
   if (!seeded.includes("comptes-prets")) throw new Error(seeded);

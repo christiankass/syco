@@ -2,6 +2,10 @@ import type { components } from "../../../web/lib/api-types"; // types seuls : r
 
 export type Schemas = components["schemas"];
 export type Me = Schemas["Me"];
+export type Report = Schemas["Report"];
+export type ReportStatus = Schemas["ReportStatus"];
+export type ReportTemplate = Schemas["ReportTemplate"];
+export type Zone = Schemas["Zone"];
 export type SignInResult = Schemas["TokenResponse"] | Schemas["TwoFactorChallenge"];
 
 /** Erreur du serveur au format RFC 9457, ou absence de réponse (code NETWORK). */
@@ -13,6 +17,8 @@ export class ApiProblem extends Error {
     readonly detail?: string,
     readonly errors: Record<string, string[]> = {},
     readonly retryAfter?: number,
+    /** Version du serveur, jointe à un conflit sur un rapport. */
+    readonly current?: Report,
   ) {
     super(title);
   }
@@ -21,10 +27,10 @@ export class ApiProblem extends Error {
 const BASE = `${(process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/$/, "")}/api/v1`;
 const TIMEOUT = 20_000; // réseaux lents : au-delà, l'application se considère hors ligne
 
-type Options = { token?: string | null; body?: object; language?: string };
+type Options = { token?: string | null; body?: object; language?: string; headers?: Record<string, string> };
 
-export async function request<T = void>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, { token, body, language }: Options = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+export async function request<T = void>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, { token, body, language, headers: extra }: Options = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json", ...extra };
   if (body) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (language) headers["Accept-Language"] = language;
@@ -48,8 +54,8 @@ export async function request<T = void>(method: "GET" | "POST" | "PUT" | "PATCH"
     if (data === undefined && text !== "") throw new ApiProblem(0, "NETWORK");
     return data as T;
   }
-  const problem = (data ?? {}) as Partial<Schemas["Problem"]> & { errors?: Record<string, string[]> };
-  throw new ApiProblem(response.status, problem.code ?? "SERVER_ERROR", problem.title, problem.detail, problem.errors, Number(response.headers.get("Retry-After")) || undefined);
+  const problem = (data ?? {}) as Partial<Schemas["Problem"]> & { errors?: Record<string, string[]>; current?: Report };
+  throw new ApiProblem(response.status, problem.code ?? "SERVER_ERROR", problem.title, problem.detail, problem.errors, Number(response.headers.get("Retry-After")) || undefined, problem.current);
 }
 
 function parse(text: string): unknown {

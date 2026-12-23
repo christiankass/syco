@@ -17,5 +17,5 @@ Système de Coordination Opérationnelle : plateforme web et mobile de reporting
 | Connexion, organisations et comptes : site web | Développé |
 | Connexion : application mobile | Développé |
 | Rapports et validation : serveur et site web | Développé |
-| Rapports hors ligne : application mobile | À faire |
+| Rapports hors ligne : application mobile | Développé |
 | Messagerie, fichiers, notifications, tableaux de bord | À faire |

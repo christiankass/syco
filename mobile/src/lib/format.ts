@@ -17,6 +17,21 @@ export function formatMoment(iso: string, timezone: string, locale: Locale, t: T
   return `${new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(date)}, ${time}`;
 }
 
+export const today = (timezone: string) => dayOf(new Date(), timezone);
+
+export function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Lundi de la semaine de ce jour. */
+export const weekOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+
+/** « 23 décembre », ou « mercredi 23 décembre ». */
+export const formatDay = (day: string, locale: Locale, weekday = false) =>
+  new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { timeZone: "UTC", day: "numeric", month: "long", weekday: weekday ? "long" : undefined }).format(new Date(`${day}T00:00:00Z`));
+
 /** Jours de lundi (1) à dimanche (7), en abrégé. */
 export const weekdayNames = (days: number[], locale: Locale) =>
   [...days].sort().map((day) => new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)))).join(", ");

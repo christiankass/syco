@@ -15,7 +15,30 @@ jest.mock("expo-secure-store", () => {
     deleteItemAsync: async (key) => void vault.delete(key),
   };
 });
-jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID() }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => require("node:crypto").randomUUID(), getRandomBytes: (size) => new Uint8Array(require("node:crypto").randomBytes(size)) }));
+
+// La base du téléphone, avec le vrai SQLite de Node mais sans chiffrement. Elle survit aussi au redémarrage.
+jest.mock("expo-sqlite", () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const files = new Map();
+  return {
+    files,
+    openDatabaseAsync: async (name) => {
+      if (!files.has(name)) files.set(name, new DatabaseSync(":memory:"));
+      const db = files.get(name);
+      return {
+        execAsync: async (sql) => db.exec(sql),
+        runAsync: async (sql, ...values) => db.prepare(sql).run(...values.flat()),
+        getAllAsync: async (sql, ...values) => db.prepare(sql).all(...values.flat()),
+        getFirstAsync: async (sql, ...values) => db.prepare(sql).get(...values.flat()) ?? null,
+        closeAsync: async () => {},
+      };
+    },
+    deleteDatabaseAsync: async (name) => {
+      if (!files.delete(name)) throw new Error("Base absente");
+    },
+  };
+});
 jest.mock("expo-network", () => ({ addNetworkStateListener: () => ({ remove: () => {} }) }));
 jest.mock("expo-localization", () => ({ getLocales: () => [{ languageCode: "fr" }] }));
 jest.mock("@expo-google-fonts/inter/useFonts", () => ({ useFonts: () => [true, null] }));

@@ -27,6 +27,11 @@ export async function saveSession({ token, me }: StoredSession) {
   await SecureStore.setItemAsync("token", token, options);
 }
 
+/** Clé de la base locale. Une erreur de lecture n'est pas cachée : une nouvelle clé rendrait les rapports illisibles. */
+export const databaseKey = () => SecureStore.getItemAsync("database", options);
+export const saveDatabaseKey = (key: string) => SecureStore.setItemAsync("database", key, options);
+export const clearDatabaseKey = () => SecureStore.deleteItemAsync("database", options);
+
 export async function clearSession() {
   await Promise.all([SecureStore.deleteItemAsync("token", options), SecureStore.deleteItemAsync("me", options)]);
 }

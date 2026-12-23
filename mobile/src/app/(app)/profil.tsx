@@ -5,6 +5,8 @@ import { Icon } from "@/components/icon";
 import { Button, Card, Detail, Field, Fields, Notice, Screen, styles as ui, useSubmit } from "@/components/ui";
 import { ApiProblem, type Me } from "@/lib/api";
 import { problemText, useI18n } from "@/lib/i18n";
+import { isUnsent } from "@/lib/report-store";
+import { useReports } from "@/lib/reports";
 import { useMe, useSession } from "@/lib/session";
 import { colors, type } from "@/lib/theme";
 
@@ -12,6 +14,8 @@ export default function ProfileScreen() {
   const { t } = useI18n();
   const me = useMe();
   const { send, setMe, signOut, refresh, offline } = useSession();
+  const { store, reports } = useReports();
+  const unsent = reports.filter(isUnsent).length;
   const router = useRouter();
   const phone = useSubmit();
   const setting = useSubmit();
@@ -21,7 +25,7 @@ export default function ProfileScreen() {
   const name = `${me.first_name} ${me.last_name}`;
   const place = [me.active_organization.name, me.assignment?.department.name, me.assignment?.team?.name].filter(Boolean).join(", ");
   const change = (body: Partial<Me>) => setting.run(async () => setMe(await send<Me>("PATCH", "/me", body)));
-  const switchTo = (organization_id: string) => setting.run(async () => setMe(await send<Me>("PUT", "/me/active-organization", { organization_id })));
+  const switchTo = (organization_id: string) => setting.run(() => store.alone(async () => setMe(await send<Me>("PUT", "/me/active-organization", { organization_id }))));
   const network = setting.problem instanceof ApiProblem && setting.problem.code === "NETWORK";
 
   return (
@@ -73,7 +77,7 @@ export default function ProfileScreen() {
         </View>
         <Icon name="right" size={18} color={colors.muted} />
       </Pressable>
-      <Button variant="danger" label={t("profile.logout")} onPress={() => Alert.alert(t("profile.logout"), t(offline ? "profile.logout.offline" : "profile.logout.confirm"), [
+      <Button variant="danger" label={t("profile.logout")} onPress={() => Alert.alert(t("profile.logout"), [unsent > 0 && t("profile.logout.unsent", { count: unsent }), t(offline ? "profile.logout.offline" : "profile.logout.confirm")].filter(Boolean).join("\n\n"), [
         { text: t("app.cancel"), style: "cancel" }, { text: t("profile.logout"), style: "destructive", onPress: () => void signOut() },
       ])} />
     </Screen>
