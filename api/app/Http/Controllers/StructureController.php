@@ -37,7 +37,7 @@ class StructureController extends Controller
     {
         $departmentId = $request->validate(['department_id' => 'uuid'])['department_id'] ?? null;
         $query = Team::query()->orderBy('name')->orderBy('id')
-            ->when($departmentId, fn ($q) => $q->whereIn('department_id', $this->withDescendants((string) $departmentId)));
+            ->when($departmentId, fn ($q) => $q->whereIn('department_id', Department::withDescendants((string) $departmentId)));
 
         return response()->json($this->page($query, $this->formatTeams(...)));
     }
@@ -70,7 +70,7 @@ class StructureController extends Controller
         ]) + ['parent_id' => null, 'manager_id' => null, 'is_active' => true];
 
         if ($data['parent_id'] !== null) {
-            if ($department->exists && in_array($data['parent_id'], $this->withDescendants($department->id), true)) {
+            if ($department->exists && in_array($data['parent_id'], Department::withDescendants($department->id), true)) {
                 throw self::invalid('parent_id', 'parent_cycle');
             }
             if ($data['type'] === 'direction' && Department::query()->whereKey($data['parent_id'])->value('type') !== 'direction') {
@@ -135,12 +135,5 @@ class StructureController extends Controller
 
         return array_map(fn (Team $t) => $t->only(self::TEAM)
             + ['agent_count' => (int) ($counts[$t->id] ?? 0), 'leader' => $leaders[$t->leader_id ?? ''] ?? null], $teams);
-    }
-
-    /** @return list<string> */
-    private function withDescendants(string $departmentId): array
-    {
-        return array_column(DB::select('WITH RECURSIVE tree AS (SELECT id FROM departments WHERE id = ?
-            UNION SELECT d.id FROM departments d JOIN tree ON d.parent_id = tree.id) SELECT id FROM tree', [$departmentId]), 'id');
     }
 }

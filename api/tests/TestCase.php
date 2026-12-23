@@ -95,12 +95,13 @@ abstract class TestCase extends BaseTestCase
      * Appelle l'API, puis compare la réponse au contrat.
      *
      * @param  array<string, mixed>|null  $body
+     * @param  array<string, string>  $headers
      */
-    protected function api(string $method, string $path, ?array $body = null, ?string $token = null): TestResponse
+    protected function api(string $method, string $path, ?array $body = null, ?string $token = null, array $headers = []): TestResponse
     {
         app('auth')->forgetGuards();
         $this->withHeaders(['Authorization' => $token ? "Bearer $token" : '']);
-        $response = $this->json($method, "/api/v1$path", $body ?? []);
+        $response = $this->json($method, "/api/v1$path", $body ?? [], $headers);
         OpenApi::check($method, $path, $body, $response);
 
         return $response;

@@ -32,6 +32,12 @@ return [
     'uuid' => 'Cet identifiant n\'est pas valide.',
 
     'custom_messages' => [
+        'no_assignment' => 'Vous n\'avez pas d\'affectation. Contactez votre administrateur.',
+        'section_required' => 'Cette rubrique est obligatoire.',
+        'rich_text' => 'Ce texte contient un élément non accepté.',
+        'text_length' => 'Ce texte est trop long.',
+        'period' => 'La période ne dépasse pas 366 jours.',
+        'cannot_review' => 'Cette personne ou ce rôle ne peut pas valider de rapport.',
         'wrong_password' => 'Le mot de passe actuel est incorrect.',
         'reset_token' => 'Ce lien est expiré ou a déjà servi. Demandez-en un nouveau.',
         'wrong_code' => 'Ce code est incorrect ou a expiré.',

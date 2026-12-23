@@ -200,6 +200,12 @@ return [
     'attributes' => [],
 
     'custom_messages' => [
+        'no_assignment' => 'You have no assignment. Contact your administrator.',
+        'section_required' => 'This section is required.',
+        'rich_text' => 'This text contains an unsupported element.',
+        'text_length' => 'This text is too long.',
+        'period' => 'The period cannot exceed 366 days.',
+        'cannot_review' => 'This person or role cannot review reports.',
         'wrong_password' => 'The current password is wrong.',
         'reset_token' => 'This link has expired or was already used. Request a new one.',
         'wrong_code' => 'This code is wrong or has expired.',
