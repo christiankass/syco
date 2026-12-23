@@ -3,7 +3,7 @@ name: syco
 
 x-app: &app
   image: syco-api:${VERSION}
-  build: { context: .., dockerfile: docker/api.Dockerfile }
+  pull_policy: never   # construite ici, jamais cherchée sur Internet
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
@@ -83,6 +83,7 @@ services:
 
   web:
     image: syco-web:${VERSION}
+    pull_policy: never
     build: { context: .., dockerfile: docker/web.Dockerfile, args: { NEXT_PUBLIC_REVERB_KEY: "${REVERB_APP_KEY}" } }
     restart: unless-stopped
     read_only: true
@@ -99,6 +100,7 @@ services:
 
   api:
     <<: *app
+    build: { context: .., dockerfile: docker/api.Dockerfile }
     environment: *env
     depends_on: &donnees
       postgres: { condition: service_healthy }
