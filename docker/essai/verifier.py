@@ -4,6 +4,7 @@ import base64, hashlib, hmac, json, os, re, socket, ssl, struct, subprocess, sys
 BASE = "https://localhost:8443"
 STATE = "tls/essai.json"  # gardé entre les deux passages, effacé avec le reste
 TLS = ssl.create_default_context(cafile="tls/fullchain.pem")
+DEVICE = "essai"
 PASSWORD = "une phrase facile à retenir"
 
 
@@ -28,7 +29,8 @@ def http(method, url, body=None, token=None, headers=None):
 
 
 def api(method, path, body=None, token=None, headers=None, expect=(200, 201, 202, 204)):
-    status, _, content = http(method, "/api/v1" + path, body, token, headers)
+    sending = {"Idempotency-Key": str(uuid.uuid4()), "X-Device-Id": DEVICE} if method == "POST" else {}
+    status, _, content = http(method, "/api/v1" + path, body, token, {**sending, **(headers or {})})
     assert status in expect, f"{method} {path} : {status} {content[:500]!r}"
     return json.loads(content) if content else None
 
@@ -47,7 +49,7 @@ def code(secret):
 
 
 def sign_in(secret=None):
-    first = api("POST", "/auth/token", {"email": "admin@example.org", "password": PASSWORD, "device": {"id": "essai", "platform": "android"}})
+    first = api("POST", "/auth/token", {"email": "admin@example.org", "password": PASSWORD, "device": {"id": DEVICE, "platform": "android"}})
     if secret:
         time.sleep(30 - time.time() % 30 + 1)  # un code ne sert qu'une fois
         first = api("POST", "/auth/two-factor", {"challenge": first["challenge"], "code": code(secret)})
