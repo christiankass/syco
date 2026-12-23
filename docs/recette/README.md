@@ -64,7 +64,7 @@ Les fichiers joints ne sont pas dans la base. Leur restauration se vérifie avec
 
 - essayer l'application sur de vrais téléphones Android et iOS ;
 - fournir les comptes Firebase et Apple, puis essayer les notifications ;
-- essayer Garage et ClamAV sur le serveur de recette ;
+- essayer Garage et ClamAV sur le serveur de recette. Ils fonctionnent déjà dans l'essai complet lancé par GitHub (`docker/essai/essai.sh`) : fichier sain gardé, faux virus refusé, données conservées après un redémarrage ;
 - fournir la liste officielle des provinces et des zones de santé, à importer dans Paramètres ;
 - faire confirmer les règles de [`decisions.md`](../conception/decisions.md).
 
