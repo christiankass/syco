@@ -57,6 +57,7 @@ function Users() {
   return (
     <>
       <PageHeader title={t("nav.users")} subtitle={t("users.subtitle")}>
+        {isOwn && <ButtonLink href="/utilisateurs/importer" icon="users">{t("import.users")}</ButtonLink>}
         <ButtonLink href={`/utilisateurs/nouveau${isOwn ? "" : `?organisation=${organizationId}`}`} variant="primary" icon="plus">{t("users.invite")}</ButtonLink>
       </PageHeader>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">

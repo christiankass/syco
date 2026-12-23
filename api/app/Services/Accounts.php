@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\PasswordLink;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +22,9 @@ class Accounts
 
     /** Ces rôles administrent ou coordonnent : ils portent toujours sur toute l'organisation. */
     private const WIDE_ROLES = ['cousp_admin', 'coordinator', 'partner_admin'];
+
+    /** Empreinte d'un mot de passe que personne ne connaît, en attendant celui de la personne. Une seule par requête : son calcul est lent. */
+    private ?string $unusable = null;
 
     public function __construct(private readonly AccessContext $context, private readonly Audit $audit, private readonly Presenter $present) {}
 
@@ -38,7 +42,7 @@ class Accounts
             }
         } else {
             $user = User::query()->create(array_intersect_key($data, array_flip(self::IDENTITY))
-                + ['email' => $email, 'password' => Str::random(64), 'language' => $organization->default_language]);
+                + ['email' => $email, 'password' => $this->unusable ??= Hash::make(Str::random(64)), 'language' => $organization->default_language]);
         }
         DB::table('organization_members')->insert(['organization_id' => $organization->id, 'user_id' => $user->id,
             'employee_number' => $data['employee_number'] ?? null, 'job_title' => $data['job_title'] ?? null, 'is_active' => $data['is_active'] ?? true]);

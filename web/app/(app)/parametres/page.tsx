@@ -3,18 +3,20 @@
 import { AgreementBadge, AgreementDetails } from "@/components/agreement";
 import { Guard } from "@/components/guard";
 import { SettingsCards } from "@/components/settings";
-import { Card, Detail, Loading, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, Detail, Loading, PageHeader } from "@/components/ui";
 import { usePartnerships } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 
 export default function SettingsPage() {
   const { t } = useI18n();
-  const { me } = useSession();
+  const { me, can } = useSession();
   const organization = me.active_organization;
   return (
     <Guard permission="structures.manage">
-      <PageHeader title={t("nav.settings")} subtitle={organization.name} />
+      <PageHeader title={t("nav.settings")} subtitle={organization.name}>
+        {can("organizations.manage") && <ButtonLink href="/parametres/zones" icon="structure">{t("import.zones")}</ButtonLink>}
+      </PageHeader>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <SettingsCards organization={organization} />
         {organization.kind === "partner" && <OwnAgreement />}

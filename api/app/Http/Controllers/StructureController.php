@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\ApiException;
 use App\Models\Department;
 use App\Models\Team;
+use App\Services\ZoneImport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,13 @@ class StructureController extends Controller
             ->when($parentId, fn ($q) => $q->where('parent_id', $parentId))->select(['id', 'parent_id', 'zone_type', 'code', 'name']);
 
         return response()->json($this->page($query, fn (array $list) => $list));
+    }
+
+    public function importZones(Request $request, ZoneImport $import): JsonResponse
+    {
+        $data = $request->validate(['content' => 'required|string|max:1000000', 'dry_run' => 'required|boolean']);
+
+        return response()->json($import->run($data['content'], $data['dry_run']));
     }
 
     private function saveDepartment(Request $request, Department $department, int $status): JsonResponse

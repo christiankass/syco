@@ -109,6 +109,7 @@ Les exports PDF et Excel sont dans le dossier `exports/` du même espace et sont
 - Le serveur de production peut ajouter des sauvegardes au second site, mais pas les effacer.
 - Les clés de chiffrement sont gardées hors des serveurs, par deux personnes.
 - Chaque mois, une restauration complète est faite en recette isolée, puis effacée. Une sauvegarde jamais restaurée ne compte pas.
+- `database/verifier_restauration.sh` compare la base restaurée à l'original, ligne par ligne.
 - Le test de restauration contrôle le nombre de rapports et l'empreinte SHA-256 d'un échantillon de fichiers.
 
 pgBackRest a annoncé son arrêt en avril 2026, puis sa reprise en mai avec plusieurs entreprises. Il est actif, avec une version publiée le 21 décembre 2026. Barman et WAL-G restent des solutions de repli.

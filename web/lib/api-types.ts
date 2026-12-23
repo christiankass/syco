@@ -1045,6 +1045,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/zones/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ajouter ou renommer des provinces et des zones de santé
+         * @description `content` est le texte d'un fichier CSV, 1 000 lignes au plus, avec les titres `Code`, `Nom`, `Type` (province ou zone de santé) et `Province` (code de la province).
+         *     Une zone se reconnaît à son code. Rien n'est jamais retiré. Tout ou rien : avec une seule erreur, rien ne change.
+         */
+        post: operations["importZones"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -1062,6 +1083,29 @@ export interface paths {
          *     Sans `assignment`, aucun rapport n'est attendu. Si l'adresse a déjà un compte, seul le COUSP peut le rattacher à une autre organisation.
          */
         post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Créer les comptes d'une liste
+         * @description `content` est le texte d'un fichier CSV, 500 lignes au plus. La première ligne donne les titres : `Prénom`, `Nom` et `Adresse électronique`
+         *     sont obligatoires ; `Postnom`, `Téléphone`, `Matricule`, `Fonction`, `Rôle`, `Service`, `Équipe` et `Zone` sont facultatifs.
+         *     Sans rôle, la personne est agent de terrain. Les rôles d'administration ne sont pas acceptés.
+         *     Tout ou rien : avec une seule erreur, aucun compte n'est créé. Chaque personne reçoit ensuite son invitation.
+         */
+        post: operations["importUsers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1561,6 +1605,19 @@ export interface components {
                 zone_ids?: components["schemas"]["Id"][];
             };
         };
+        ImportResult: {
+            /** @description Lignes lues */
+            rows: number;
+            created: number;
+            /** @description Zones déjà connues */
+            updated?: number;
+            errors: {
+                /** @description Numéro de ligne dans le fichier */
+                line: number;
+                field: string | null;
+                message: string;
+            }[];
+        };
         ReportCounts: {
             expected: number;
             /** @description Transmis au serveur, quel que soit leur statut actuel */
@@ -1664,7 +1721,7 @@ export interface components {
             max_file_mb: number;
             /** @description Délai entre validation et archivage */
             archive_after_days?: number | null;
-            /** @description Sans valeur, rien n'est supprimé */
+            /** @description Les rapports traités plus anciens sont effacés définitivement chaque nuit. Sans valeur, rien n'est supprimé */
             retention_years?: number | null;
         };
         PartnershipInput: {
@@ -4081,6 +4138,36 @@ export interface operations {
             422: components["responses"]["Invalid"];
         };
     };
+    importZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                    dry_run: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Résultat du contrôle ou de l'import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
     listUsers: {
         parameters: {
             query?: {
@@ -4139,6 +4226,39 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    importUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                    /** @description Contrôler la liste sans créer de compte */
+                    dry_run: boolean;
+                    organization_id?: components["schemas"]["Id"];
+                };
+            };
+        };
+        responses: {
+            /** @description Résultat du contrôle ou de l'import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Invalid"];
         };
     };

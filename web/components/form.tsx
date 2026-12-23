@@ -101,7 +101,7 @@ export function Field({ label, name, hint, optional, compact, ...input }: LabelP
   const id = useId();
   return (
     <FieldFrame {...{ id, label, name, hint, optional, compact }}>
-      {(props) => <input type="text" {...input} {...props} className={control} />}
+      {(props) => <input type="text" {...input} {...props} className={`${control} file:me-3 file:h-full file:border-0 file:bg-transparent file:font-semibold file:text-brand`} />}
     </FieldFrame>
   );
 }

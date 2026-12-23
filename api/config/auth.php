@@ -120,6 +120,9 @@ return [
     |
     */
 
+    // Durée fixe d'une demande de lien, plus longue que le calcul d'une empreinte : elle ne révèle pas si le compte existe
+    'timebox_duration' => 500_000,
+
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];
