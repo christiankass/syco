@@ -1,0 +1,36 @@
+# Application mobile SYCO
+
+Expo SDK 58, Android et iOS. Déjà en place : connexion, second facteur, mot de passe oublié, profil, changement d'organisation, téléphones connectés, ouverture hors ligne. En français et en anglais.
+
+## Lancer
+
+Démarrer d'abord le [serveur Laravel](../api/README.md), puis :
+
+```bash
+npm ci
+cp .env.example .env.local   # adresse du serveur
+npm start
+```
+
+Sur un vrai téléphone, `EXPO_PUBLIC_API_URL` est l'adresse du poste sur le réseau local, et Laravel doit écouter dessus (`php artisan serve --host 0.0.0.0`). L'adresse est figée à la compilation. Une version publiée n'accepte que HTTPS.
+
+## Tester
+
+```bash
+npm run lint && npm run typecheck && npm test
+```
+
+`npm test` pilote les écrans contre le vrai serveur. Il lui faut PHP, PostgreSQL, Redis et une base `syco_mobile`, **effacée à chaque lancement** :
+
+```bash
+psql -U postgres -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
+```
+
+## Règles pour la suite du code
+
+- Les types de l'API sont ceux du site (`web/lib/api-types.ts`), tirés du contrat. Les importer avec `import type` seulement.
+- Un appel authentifié passe par `send()` de `useSession()` : il suit l'état du réseau et ferme une session refusée.
+- `DEVICE_REVOKED` efface toutes les données locales. `UNAUTHENTICATED` demande de se reconnecter, sans effacer les rapports en attente d'envoi (à venir).
+- Le jeton et le profil sont dans le coffre du téléphone (`src/lib/vault.ts`), jamais ailleurs.
+- Tout texte affiché est dans `src/messages/fr.ts` et `src/messages/en.ts`.
+- `android/` et `ios/` sont produits par `npx expo prebuild` : les réglages natifs vont dans `app.json`.
