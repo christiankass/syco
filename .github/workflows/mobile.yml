@@ -1,0 +1,67 @@
+name: Application mobile
+on:
+  pull_request:
+    paths: ['mobile/**', 'web/lib/api-types.ts', 'api/**', 'database/**', '.github/workflows/mobile.yml']
+permissions:
+  contents: read
+env:
+  EXPO_NO_TELEMETRY: 1
+defaults:
+  run:
+    working-directory: mobile
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, redis
+          coverage: none
+      - run: npm ci
+      - run: npm run lint -- --max-warnings 0
+      - run: npm run typecheck
+      - run: composer install --no-interaction --prefer-dist
+        working-directory: api
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../database/00_roles.sql -c 'CREATE DATABASE syco_mobile OWNER syco_owner'
+      - run: npm test
+      - name: Code embarqué pour iOS
+        run: npx expo export --platform ios
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compiler l'application Android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: https://syco.invalid

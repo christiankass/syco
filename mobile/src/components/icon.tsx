@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
+
+const paths = {
+  back: <Path d="M15 5l-7 7 7 7" />,
+  check: <Path d="M4 12.500l5 5L20 6.500" />,
+  clock: <><Circle cx="12" cy="12" r="9" /><Path d="M12 7v5l3 2" /></>,
+  cross: <Path d="M6 6l12 12M18 6L6 18" />,
+  lock: <><Rect x="5" y="11" width="14" height="9" rx="2" /><Path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  offline: <Path d="M3 3l18 18M8.500 16.500a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.400M2 9a15 15 0 0 1 4-2.500M11 5a15 15 0 0 1 11 4M15 10.800A10 10 0 0 1 19 13M12 20h.01" />,
+  phone: <><Rect x="6" y="2" width="12" height="20" rx="2" /><Path d="M11 18h2" /></>,
+  right: <Path d="M9 5l7 7-7 7" />,
+  user: <><Circle cx="12" cy="8" r="4" /><Path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
+  warning: <Path d="M12 3l10 18H2zM12 10v5M12 18h.01" />,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof paths;
+
+/** Toujours décorative : le texte voisin porte le sens. */
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {paths[name]}
+    </Svg>
+  );
+}

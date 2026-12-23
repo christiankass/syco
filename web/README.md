@@ -1,0 +1,35 @@
+# Site web SYCO
+
+Next.js 16. Déjà en place : connexion, second facteur, profil, organisations et accords, utilisateurs, directions et équipes, réglages, journal d'audit. En français et en anglais.
+
+## Lancer
+
+Démarrer d'abord le [serveur Laravel](../api/README.md) sur le port 8000, puis :
+
+```bash
+npm ci
+npm run dev        # http://localhost:3000
+```
+
+Si Laravel est ailleurs, copier `.env.example` vers `.env.local`. `API_ORIGIN` est lue à la compilation. En production, Nginx envoie directement `/api` et `/sanctum` à Laravel.
+
+## Tester
+
+```bash
+npm run lint && npm run typecheck
+npm run build && npm run e2e
+```
+
+`npm run e2e` pilote un navigateur contre le vrai serveur. Il lui faut PostgreSQL, Redis et une base `syco_e2e`, **effacée à chaque lancement** :
+
+```bash
+psql -U postgres -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
+```
+
+## Règles pour la suite du code
+
+- Les types de l'API viennent du contrat : après un changement de `docs/api/openapi.yaml`, lancer `npm run types`.
+- Une lecture passe par SWR, une écriture par `call(api.…)` dans le `onSave` d'un `Form`. Le formulaire affiche seul les erreurs du serveur.
+- Masquer un bouton ne protège rien : c'est le serveur qui contrôle les droits.
+- Aucun attribut `style` : la politique de sécurité du contenu (`proxy.ts`) le bloque. Utiliser les classes Tailwind et les couleurs de `globals.css`.
+- Tout texte affiché est dans `messages/fr.ts` et `messages/en.ts`.
