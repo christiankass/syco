@@ -1,0 +1,49 @@
+name: Site web
+on:
+  pull_request:
+    paths: ['web/**', 'api/**', 'database/**', 'docs/api/openapi.yaml', '.github/workflows/web.yml']
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, redis
+          coverage: none
+      - run: npm ci
+      - name: Types à jour avec le contrat de l'API
+        run: npm run types && git diff --exit-code lib/api-types.ts
+      - run: npm run lint -- --max-warnings 0
+      - run: npm run typecheck
+      - run: npm audit --audit-level=high
+      - run: npm run build
+        env:
+          API_ORIGIN: http://127.0.0.1:8100
+      - run: composer install --no-interaction --prefer-dist
+        working-directory: api
+      - run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f ../database/00_roles.sql -c 'CREATE DATABASE syco_e2e OWNER syco_owner'
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --trace off

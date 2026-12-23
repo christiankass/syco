@@ -7,10 +7,12 @@ Système de Coordination Opérationnelle : plateforme web et mobile de reporting
 | [`docs/`](docs/conception/README.md) | Conception, API et plan de déploiement |
 | [`database/`](database/01_schema.sql) | Schéma PostgreSQL 18 et ses tests |
 | [`api/`](api/README.md) | Serveur Laravel |
+| [`web/`](web/README.md) | Site web Next.js |
 
 | Étape | État |
 |---|---|
 | Conception | Terminée le 23 décembre 2026 |
 | Connexion, organisations et comptes : serveur | Développé |
-| Connexion, organisations et comptes : écrans web et mobiles | À faire |
+| Connexion, organisations et comptes : site web | Développé |
+| Connexion : application mobile | À faire |
 | Rapports, messagerie, validation, tableaux de bord | À faire |

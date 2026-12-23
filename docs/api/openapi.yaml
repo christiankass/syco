@@ -1894,7 +1894,7 @@ components:
         manager_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
         is_active: { type: boolean, default: true }
     Department:
-      allOf: [ { $ref: '#/components/schemas/DepartmentInput' }, { type: object, required: [id], properties: { id: { $ref: '#/components/schemas/Id' } } } ]
+      allOf: [ { $ref: '#/components/schemas/DepartmentInput' }, { type: object, required: [id], properties: { id: { $ref: '#/components/schemas/Id' }, manager: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] } } } ]
     TeamInput:
       type: object
       required: [department_id, name]
@@ -1904,7 +1904,7 @@ components:
         leader_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
         is_active: { type: boolean, default: true }
     Team:
-      allOf: [ { $ref: '#/components/schemas/TeamInput' }, { type: object, required: [id, agent_count], properties: { id: { $ref: '#/components/schemas/Id' }, agent_count: { type: integer } } } ]
+      allOf: [ { $ref: '#/components/schemas/TeamInput' }, { type: object, required: [id, agent_count], properties: { id: { $ref: '#/components/schemas/Id' }, agent_count: { type: integer }, leader: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] } } } ]
     Zone:
       type: object
       required: [id, zone_type, code, name]
@@ -2029,6 +2029,7 @@ components:
         user: { oneOf: [ { $ref: '#/components/schemas/Ref' }, { type: 'null' } ] }
         entity_type: { type: [string, 'null'] }
         entity_id: { oneOf: [ { $ref: '#/components/schemas/Id' }, { type: 'null' } ] }
+        entity_name: { type: [string, 'null'], description: "Nom actuel de la personne, de l'organisation ou de la structure concernée" }
         old_values: { type: [object, 'null'] }
         new_values: { type: [object, 'null'] }
         ip_address: { type: [string, 'null'] }
