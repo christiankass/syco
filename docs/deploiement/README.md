@@ -63,7 +63,7 @@ Avec un seul serveur de chaque type, une panne matérielle interrompt le service
 |---|---|---|
 | `nginx` | HTTPS, en-têtes de sécurité, limites de débit | Envoie `/app` à Reverb avec `Upgrade` et `Connection`. Ne transmet pas `/apps`, réservé à l'API |
 | `web` | Next.js | Aucun secret côté navigateur |
-| `api` | Laravel, PHP-FPM | Compte `syco_app` |
+| `api` | Laravel, PHP-FPM | Compte `syco_app`. Laisser le compilateur JIT de PHP éteint (`opcache.jit=disable`) : il a fait tomber PHP 8.3 pendant les essais |
 | `reverb` | WebSocket (`php artisan reverb:start`) | `REVERB_APP_SECRET` propre à chaque environnement. Extension `ext-uv` et limite de fichiers ouverts relevée au-delà d'environ 1 000 connexions |
 | `worker` | Files, signaux temps réel, notifications, exports, images | Compte `syco_worker`, jamais exposé |
 | `scheduler` | Rappels, archivage, nettoyage | Une seule instance |
