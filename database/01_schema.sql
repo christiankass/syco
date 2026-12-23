@@ -224,6 +224,8 @@ CREATE TABLE daily_reports (
   client_submitted_at  timestamptz,                      -- heure du téléphone, indicative
   submitted_at         timestamptz,                      -- heure du serveur, fait foi
   validated_at         timestamptz,
+  first_submitted_at   timestamptz,                      -- jamais modifiées ensuite : elles disent si le rapport
+  first_validated_at   timestamptz,                      -- était partagé avant la fin d'un accord (section 11)
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT one_report_per_agent_per_day UNIQUE (author_id, report_date),
@@ -543,8 +545,12 @@ BEGIN
     IF NEW.report_date > (SELECT (now() AT TIME ZONE timezone)::date FROM organizations WHERE id = NEW.organization_id) THEN
       RAISE EXCEPTION 'REPORT_DATE_FUTURE: date postérieure au jour courant de l''organisation' USING ERRCODE = 'P0001';
     END IF;
+    NEW.first_submitted_at := NULL;
+    NEW.first_validated_at := NULL;
     RETURN NEW;
   END IF;
+  NEW.first_submitted_at := OLD.first_submitted_at;        -- posées ici seulement, jamais par l'appelant
+  NEW.first_validated_at := OLD.first_validated_at;
 
   IF (NEW.author_id, NEW.organization_id, NEW.id) IS DISTINCT FROM (OLD.author_id, OLD.organization_id, OLD.id)
      OR (OLD.reference IS NOT NULL AND NEW.reference IS DISTINCT FROM OLD.reference)
@@ -584,6 +590,7 @@ BEGIN
         RAISE EXCEPTION 'REPORT_MEDIA_PENDING: des pièces jointes ne sont pas arrivées' USING ERRCODE = 'P0001';
       END IF;
       NEW.submitted_at := now();
+      NEW.first_submitted_at := COALESCE(OLD.first_submitted_at, now());
       IF NEW.reference IS NULL THEN
         INSERT INTO report_reference_counters AS c (organization_id, year, last_value)
         VALUES (NEW.organization_id, EXTRACT(year FROM NEW.report_date), 1)
@@ -593,7 +600,10 @@ BEGIN
           INTO NEW.reference FROM organizations WHERE id = NEW.organization_id;
       END IF;
     END IF;
-    IF NEW.status = 'validated' THEN NEW.validated_at := now(); END IF;
+    IF NEW.status = 'validated' THEN
+      NEW.validated_at := now();
+      NEW.first_validated_at := COALESCE(OLD.first_validated_at, now());
+    END IF;
     IF NEW.status = 'correction_requested' THEN NEW.validated_at := NULL; END IF;
   END IF;
   NEW.version := OLD.version + 1;
@@ -769,15 +779,21 @@ CREATE POLICY partner_directory ON organization_members FOR SELECT USING (is_act
     AND p.starts_on <= current_date AND (p.ends_on IS NULL OR p.ends_on >= current_date)
     AND organization_members.organization_id IN (p.coordinator_organization_id, p.partner_organization_id)));
 
--- Lecture transversale du COUSP : lecture seule, sous accord actif, jamais les brouillons
+-- Lecture transversale du COUSP : lecture seule, jamais les brouillons.
+-- À la fin de l'accord, les rapports déjà partagés restent lisibles ; les suivants ne le sont pas.
+-- Retirer share_reports coupe tout, y compris les anciens.
 CREATE POLICY coordination_read ON daily_reports FOR SELECT USING (
   current_setting('app.cross_read', true) = 'on' AND status <> 'draft' AND EXISTS (
     SELECT 1 FROM partnerships p
     WHERE p.coordinator_organization_id = app_organization_id()
       AND p.partner_organization_id = daily_reports.organization_id
       AND p.share_reports AND daily_reports.report_date >= p.starts_on
-      AND p.starts_on <= current_date AND (p.ends_on IS NULL OR p.ends_on >= current_date)
-      AND (p.shared_from_status = 'submitted' OR daily_reports.status IN ('validated','archived'))));
+      AND p.starts_on <= current_date
+      AND (p.shared_from_status = 'submitted'
+           OR (daily_reports.status IN ('validated','archived') AND daily_reports.validated_at IS NOT NULL))
+      AND (p.ends_on IS NULL OR p.ends_on >= current_date
+           OR p.ends_on >= (CASE p.shared_from_status WHEN 'submitted' THEN daily_reports.first_submitted_at
+                                                      ELSE daily_reports.first_validated_at END)::date)));
 CREATE POLICY coordination_read ON user_assignments FOR SELECT USING (
   current_setting('app.cross_read', true) = 'on' AND organization_id IN (
     SELECT p.partner_organization_id FROM partnerships p
