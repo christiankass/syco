@@ -23,7 +23,7 @@ test("le premier administrateur choisit son mot de passe et active le second fac
   await expect(admin.getByText("Adresse e-mail, mot de passe ou code incorrect")).toBeVisible();
   await signIn(admin, "admin@example.org");
   secret = await enableTwoFactor(admin);
-  await expect(admin.getByRole("heading", { name: "Organisations" })).toBeVisible();
+  await expect(admin.getByRole("heading", { name: "Rapports à valider" })).toBeVisible();
 
   await choosePasswordTwice();
 });
@@ -118,7 +118,7 @@ test("un agent est invité, affecté, puis se connecte sans droit d’administra
 
   await choosePassword(agent, mailedLink("grace@example.org"));
   await signIn(agent, "grace@example.org");
-  await expect(agent.getByRole("heading", { name: "Mon profil" })).toBeVisible();
+  await expect(agent.getByRole("heading", { name: "Mes rapports" })).toBeVisible();
   await expect(agent.getByRole("link", { name: "Utilisateurs" })).toHaveCount(0);
   await agent.goto("/utilisateurs");
   await expect(agent.getByText("vous n’y avez pas accès")).toBeVisible();
@@ -155,6 +155,8 @@ test("l’administrateur partenaire ne voit que son organisation", async () => {
   await choosePassword(agent, mailedLink("samuel@example.org"));
   await signIn(agent, "samuel@example.org");
   await enableTwoFactor(agent);
+  await expect(agent.getByRole("heading", { name: "Rapports", exact: true })).toBeVisible();
+  await agent.getByRole("link", { name: "Utilisateurs" }).click();
   await expect(agent.getByRole("heading", { name: "Utilisateurs" })).toBeVisible();
   await expect(agent.getByRole("row")).toHaveCount(2);
   await expect(agent.getByRole("link", { name: "Organisations" })).toHaveCount(0);
@@ -185,7 +187,7 @@ test("une adresse extérieure n’est jamais suivie après la connexion", async 
   await agent.getByLabel("Adresse électronique").fill("grace@example.org");
   await agent.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
   await agent.getByRole("button", { name: "Se connecter" }).click();
-  await expect(agent).toHaveURL(/localhost:\d+\/(profil)?$/);
+  await expect(agent).toHaveURL(/localhost:\d+\/(rapports|validation)?$/);
 });
 
 test("aucune erreur de page ni de politique de sécurité", () => {

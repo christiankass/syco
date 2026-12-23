@@ -1,10 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { apiEnv } from "./environment";
-import { mailLog, saveInstallLink } from "./helpers";
-
-const artisan = (...args: string[]) =>
-  execFileSync("php", ["artisan", ...args], { cwd: "../api", env: { ...process.env, ...apiEnv }, encoding: "utf8" });
+import { artisan, mailLog, saveInstallLink } from "./helpers";
 
 /** Base vide, puis premier administrateur, comme lors d'une vraie installation. */
 export default function prepare() {

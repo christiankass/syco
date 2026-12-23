@@ -17,6 +17,19 @@ export const useDepartments = () =>
 
 export const useTeams = () => useSWR("teams", () => readAll((query) => call(api.GET("/teams", { params: { query } }))));
 
+/** Partenaires liés au COUSP par un accord, avec leur nom. */
+export const usePartners = (enabled: boolean) =>
+  useSWR(enabled ? "partners" : null, async () => {
+    const agreements = await readAll((query) => call(api.GET("/partnerships", { params: { query } })));
+    const ids = [...new Set(agreements.map((agreement) => agreement.partner_organization_id))];
+    return Promise.all(ids.map((organization_id) => call(api.GET("/organizations/{organization_id}", { params: { path: { organization_id } } }))));
+  });
+
+export const useZones = () => useSWR("zones", () => readAll((query) => call(api.GET("/zones", { params: { query } }))));
+
+export const useReport = (id: string) =>
+  useSWR(["report", id], () => call(api.GET("/reports/{report_id}", { params: { path: { report_id: id } } })), { revalidateOnFocus: false });
+
 /** Liste longue, lue page par page avec le bouton « Afficher la suite ». */
 export function usePages<T>(key: string, filters: object, read: (cursor?: string) => Promise<Page<T>>) {
   const { data, error, size, setSize, isLoading, isValidating, mutate } = useSWRInfinite(

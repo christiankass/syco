@@ -5,7 +5,7 @@ import { ApiProblem } from "@/lib/api";
 import { problemText, useI18n } from "@/lib/i18n";
 import { Button, Modal, Notice } from "./ui";
 
-const FieldErrors = createContext<Record<string, string[]>>({});
+export const FieldErrors = createContext<Record<string, string[]>>({});
 
 type FormProps = {
   /** Reçoit les valeurs saisies. Une erreur levée ici s'affiche dans le formulaire. */
@@ -115,6 +115,15 @@ export function Select({ label, name, hint, optional, compact, children, ...sele
   );
 }
 
+export function TextArea({ label, name, hint, optional, compact, ...area }: LabelProps & Omit<ComponentProps<"textarea">, "name">) {
+  const id = useId();
+  return (
+    <FieldFrame {...{ id, label, name, hint, optional, compact }}>
+      {(props) => <textarea rows={4} {...area} {...props} className="field-sizing-content min-h-24 w-full rounded-lg border border-edge bg-white px-3 py-2.5 text-[15px] leading-normal text-body aria-invalid:border-bad" />}
+    </FieldFrame>
+  );
+}
+
 export function Checkbox({ label, hint, ...input }: { label: string; hint?: string } & ComponentProps<"input">) {
   const error = useFieldError(input.name ?? "");
   return (
@@ -130,10 +139,10 @@ export function Checkbox({ label, hint, ...input }: { label: string; hint?: stri
 }
 
 /** Demande une confirmation avant une action aux effets immédiats. */
-export function Confirm({ title, text, onConfirm, onClose }: { title: string; text: string; onConfirm: () => Promise<unknown>; onClose: () => void }) {
+export function Confirm({ title, text, variant = "danger", onConfirm, onClose }: { title: string; text: string; variant?: "primary" | "danger"; onConfirm: () => Promise<unknown>; onClose: () => void }) {
   return (
     <Modal title={title} onClose={onClose}>
-      <Form variant="danger" submitLabel={title} onCancel={onClose} onSave={async () => { await onConfirm(); onClose(); }}>
+      <Form variant={variant} submitLabel={title} onCancel={onClose} onSave={async () => { await onConfirm(); onClose(); }}>
         <p className="leading-normal">{text}</p>
       </Form>
     </Modal>

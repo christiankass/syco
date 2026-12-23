@@ -11,12 +11,14 @@ import { Icon, type IconName } from "./icons";
 import { TwoFactorSetup } from "./two-factor";
 import { Card, PageHeader } from "./ui";
 
-export const sections: { href: string; label: MessageKey; icon: IconName; permission: string }[] = [
-  { href: "/organisations", label: "nav.organizations", icon: "organization", permission: "organizations.manage" },
-  { href: "/utilisateurs", label: "nav.users", icon: "users", permission: "users.manage" },
-  { href: "/equipes", label: "nav.structure", icon: "structure", permission: "structures.manage" },
-  { href: "/audit", label: "nav.audit", icon: "clock", permission: "audit.view" },
-  { href: "/parametres", label: "nav.settings", icon: "settings", permission: "structures.manage" },
+export const sections: { href: string; label: MessageKey; icon: IconName; permissions: string[] }[] = [
+  { href: "/validation", label: "nav.review", icon: "review", permissions: ["reports.validate"] },
+  { href: "/rapports", label: "nav.reports", icon: "report", permissions: ["reports.write", "reports.view", "reports.validate"] },
+  { href: "/organisations", label: "nav.organizations", icon: "organization", permissions: ["organizations.manage"] },
+  { href: "/utilisateurs", label: "nav.users", icon: "users", permissions: ["users.manage"] },
+  { href: "/equipes", label: "nav.structure", icon: "structure", permissions: ["structures.manage"] },
+  { href: "/audit", label: "nav.audit", icon: "clock", permissions: ["audit.view"] },
+  { href: "/parametres", label: "nav.settings", icon: "settings", permissions: ["structures.manage"] },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -25,7 +27,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const locked = me.two_factor_required === true;
-  const links = [...(locked ? [] : sections.filter((section) => can(section.permission))), ...(locked ? [] : [{ href: "/profil", label: "nav.profile", icon: "user" } as const])];
+  const links = [...(locked ? [] : sections.filter((section) => section.permissions.some(can))), ...(locked ? [] : [{ href: "/profil", label: "nav.profile", icon: "user" } as const])];
 
   async function signOut() {
     await call(api.DELETE("/auth/session")).catch(() => {});
