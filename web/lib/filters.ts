@@ -1,13 +1,12 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { usePartners } from "./data";
 import { useSession } from "./session";
 
 /** Filtres d'une page. Ils vivent dans l'adresse : le bouton Retour du navigateur les retrouve. */
 export function useFilters() {
-  const router = useRouter();
   const path = usePathname();
   const query = useSearchParams();
   const set = (changes: Record<string, string>) => {
@@ -16,7 +15,8 @@ export function useFilters() {
       if (value) next.set(name, value);
       else next.delete(name);
     }
-    router.replace(`${path}?${next}`, { scroll: false });
+    // L'adresse change aussitôt : deux filtres modifiés coup sur coup ne s'effacent pas l'un l'autre
+    window.history.replaceState(null, "", `${path}?${next}`);
   };
   return { value: (name: string) => query.get(name) ?? undefined, set };
 }

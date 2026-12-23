@@ -64,8 +64,15 @@ test("le responsable arrive sur la situation de son service", async () => {
 
 test("les filtres restent dans l’adresse", async () => {
   await manager.getByLabel("Période").selectOption({ label: "Période précise" });
-  await manager.getByLabel("Du", { exact: true }).fill("2025-12-01");
-  await manager.getByLabel("Au", { exact: true }).fill("2025-12-05");
+  await expect(manager.getByLabel("Au", { exact: true })).toBeVisible();
+  // Coup sur coup, sans attendre que la page se redessine
+  await manager.evaluate(() => {
+    for (const [name, value] of [["du", "2025-12-01"], ["au", "2025-12-05"]]) {
+      const input = document.querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
   await expect(manager).toHaveURL(/du=2025-12-01&au=2025-12-05/);
   await expect(tile("Attendus")).toHaveText("0");
   await manager.reload();
