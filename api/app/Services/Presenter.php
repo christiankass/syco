@@ -112,6 +112,16 @@ class Presenter
             ->all();
     }
 
+    /**
+     * @param  array<int, string|null>  $ids
+     * @return array<string, array{id: string, name: string}>
+     */
+    public function people(array $ids): array
+    {
+        return DB::table('users')->whereIn('id', array_filter($ids))->get(['id', 'first_name', 'last_name'])
+            ->mapWithKeys(fn ($u) => [$u->id => ['id' => $u->id, 'name' => self::fullName($u)]])->all();
+    }
+
     public static function fullName(User|\stdClass $u): string
     {
         return trim("$u->first_name $u->last_name");

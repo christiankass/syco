@@ -103,7 +103,7 @@ class AdministrationTest extends TestCase
             ->assertStatus(422)->assertJsonStructure(['errors' => ['parent_id']]);
 
         $team = $this->api('POST', '/teams', ['department_id' => $service, 'name' => 'Équipe 2', 'leader_id' => $this->admin->id], $this->token)
-            ->assertCreated()->assertJsonPath('agent_count', 0)->json('id');
+            ->assertCreated()->assertJsonPath('agent_count', 0)->assertJsonPath('leader.id', $this->admin->id)->json('id');
         $agent = $this->user($this->cousp, ['field_agent']);
         $this->api('POST', "/users/$agent->id/assignments", ['department_id' => $service, 'team_id' => $team, 'starts_on' => '2026-01-05', 'reporting_weekdays' => [1, 2]], $this->token)
             ->assertCreated()->assertJsonPath('assignment.team.name', 'Équipe 2')->assertJsonPath('assignment.reporting_weekdays', [1, 2]);
@@ -250,6 +250,7 @@ class AdministrationTest extends TestCase
         $this->api('PATCH', "/users/$agent->id", ['is_active' => true], $this->partnerToken)->assertOk()->assertJsonPath('is_active', true);
         $log = $this->api('GET', '/audit-logs?action=user.updated&from='.now('Africa/Kinshasa')->toDateString(), token: $this->partnerToken)->assertJsonCount(2, 'data');
         $this->assertEquals(['is_active' => false, 'job_title' => 'Ancien agent'], $log->json('data.1.new_values'));
+        $this->assertSame("$agent->first_name $agent->last_name", $log->json('data.1.entity_name'));
         $this->api('GET', '/audit-logs?action=user.updated', token: $this->token)->assertJsonCount(0, 'data');
     }
 
